@@ -43,7 +43,16 @@ public class FallbackController {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
     }
 
-    // Tresorerie : a ajouter
+    // Tresorerie
+    @RequestMapping("/fallback/tresorerie")
+    public ResponseEntity<Map<String, Object>> tresorerieFallback() {
+        Map<String, Object> response = Map.of(
+                "service", "TRESORERIE",
+                "message", "Le microservice Tresorerie est temporairement indisponible.",
+                "degraded", true
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
+    }
 
     // Notifications
     @RequestMapping("/fallback/notifications")
