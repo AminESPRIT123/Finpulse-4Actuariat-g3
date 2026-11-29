@@ -14,7 +14,7 @@ EUREKA_SERVER = os.getenv(
 )
 
 SERVICE_HOST = "localhost"
-SERVICE_PORT = 8088
+SERVICE_PORT = int(os.getenv("SERVICE_PORT", "8088"))
 
 
 @asynccontextmanager
