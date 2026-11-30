@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.tresorerie.Services.CashMovementService;
 import tn.esprit.tresorerie.dto.CashMovementRequest;
 import tn.esprit.tresorerie.dto.CashMovementResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -28,6 +30,8 @@ import java.util.UUID;
 public class CashMovementController {
 
     private final CashMovementService service;
+    @Value("${server.port}")
+    private String instancePort;
 
     // POST /api/treasury/transactions -> 201
     @PostMapping
@@ -44,11 +48,16 @@ public class CashMovementController {
 
     // GET /api/treasury/transactions?companyId=&from=&to= -> 200
     @GetMapping
-    public List<CashMovementResponse> list(
+    public ResponseEntity<List<CashMovementResponse>> list(
             @RequestParam UUID companyId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return service.list(companyId, from, to);
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+
+        return ResponseEntity.ok()
+                .header("X-Instance-Port", instancePort)
+                .body(service.list(companyId, from, to));
     }
 
     // PUT /api/treasury/transactions/{id} -> 200, 404 ou 409
