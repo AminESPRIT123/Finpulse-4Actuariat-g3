@@ -9,6 +9,7 @@ import tn.esprit.risques.entity.RiskStatus;
 import tn.esprit.risques.entity.RiskType;
 
 import java.util.Map;
+import java.util.UUID;
 
 public class RiskAlertRequest {
 
@@ -22,7 +23,7 @@ public class RiskAlertRequest {
     private RiskSeverity severity;
 
     private RiskStatus status;
-
+    private UUID factureId;
     @NotBlank
     @Size(max = 1000)
     private String message;
@@ -92,7 +93,10 @@ public class RiskAlertRequest {
     public String getResolvedBy() {
         return resolvedBy;
     }
+    private UUID factureId;   // pas d'annotation, optionnel
 
+    public UUID getFactureId() { return factureId; }
+    public void setFactureId(UUID factureId) { this.factureId = factureId; }
     public void setResolvedBy(String resolvedBy) {
         this.resolvedBy = resolvedBy;
     }

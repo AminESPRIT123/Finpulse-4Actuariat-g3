@@ -7,6 +7,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.UUID;
 
 @Entity
 @Table(name = "risk_alerts")
@@ -46,7 +47,9 @@ public class RiskAlert {
     private String resolvedBy;
 
     private LocalDateTime resolvedAt;
-
+    private UUID factureId;
+    public UUID getFactureId() { return factureId; }
+    public void setFactureId(UUID factureId) { this.factureId = factureId; }
     public RiskAlert() {
     }
 
