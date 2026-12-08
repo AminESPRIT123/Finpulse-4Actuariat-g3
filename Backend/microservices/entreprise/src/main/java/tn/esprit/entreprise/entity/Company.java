@@ -3,14 +3,15 @@ package tn.esprit.entreprise.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "companies")
 public class Company {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
     @Column(nullable = false, length = 150)
     private String name;
@@ -40,7 +41,7 @@ public class Company {
         this.initialBalance = initialBalance;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 

@@ -10,6 +10,7 @@ import tn.esprit.entreprise.entity.Company;
 import tn.esprit.entreprise.service.CompanyService;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/companies")
@@ -34,19 +35,19 @@ public class CompanyController {
     }
 
     @GetMapping("/{id}")
-    public Company findById(@PathVariable Long id) {
+    public Company findById(@PathVariable UUID id) {
         return service.findById(id);
     }
 
     @PutMapping("/{id}")
-    public Company update(@PathVariable Long id,
+    public Company update(@PathVariable UUID id,
                           @Valid @RequestBody CompanyRequest request) {
         return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
+    public void delete(@PathVariable UUID id) {
         service.delete(id);
     }
 }
