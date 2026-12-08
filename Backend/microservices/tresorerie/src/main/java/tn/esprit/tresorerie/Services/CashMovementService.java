@@ -3,9 +3,12 @@ package tn.esprit.tresorerie.Services;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import feign.FeignException;
 import tn.esprit.tresorerie.Repository.CashMovementRepository;
+import tn.esprit.tresorerie.client.CompanyClient;
 import tn.esprit.tresorerie.dto.CashMovementRequest;
 import tn.esprit.tresorerie.dto.CashMovementResponse;
+import tn.esprit.tresorerie.dto.CompanyResponse;
 import tn.esprit.tresorerie.entity.CashMovement;
 import tn.esprit.tresorerie.entity.SourceType;
 import tn.esprit.tresorerie.exception.BusinessException;
@@ -20,10 +23,12 @@ import java.util.UUID;
 public class CashMovementService {
 
     private final CashMovementRepository repository;
+    private final CompanyClient companyClient;
 
     // CREATE : toujours MANUAL (US6 : saisie manuelle)
     @Transactional
     public CashMovementResponse create(CashMovementRequest req) {
+        getCompany(req.companyId());
         CashMovement movement = new CashMovement();
         apply(movement, req);
         movement.setSourceType(SourceType.MANUAL);
@@ -39,6 +44,7 @@ public class CashMovementService {
     // READ : liste, avec filtre optionnel par période
     @Transactional(readOnly = true)
     public List<CashMovementResponse> list(UUID companyId, LocalDate from, LocalDate to) {
+        getCompany(companyId);
         if ((from == null) != (to == null)) {
             throw new IllegalArgumentException("Les paramètres 'from' et 'to' doivent être fournis ensemble");
         }
@@ -58,6 +64,7 @@ public class CashMovementService {
     public CashMovementResponse update(UUID id, CashMovementRequest req) {
         CashMovement movement = find(id);
         checkManual(movement);
+        getCompany(req.companyId());
         apply(movement, req);
         return toResponse(repository.save(movement));
     }
@@ -97,5 +104,18 @@ public class CashMovementService {
         return new CashMovementResponse(
                 m.getId(), m.getCompanyId(), m.getType(), m.getAmount(),
                 m.getDate(), m.getStatus(), m.getSourceType(), m.getSourceId());
+    }
+
+    private CompanyResponse getCompany(UUID companyId) {
+        try {
+            return companyClient.getCompany(companyId);
+        } catch (FeignException.NotFound exception) {
+            throw new ResourceNotFoundException("Entreprise introuvable : " + companyId);
+        } catch (FeignException.ServiceUnavailable
+                 | FeignException.BadGateway
+                 | FeignException.GatewayTimeout exception) {
+            throw new BusinessException(
+                    "Le service Entreprise est actuellement indisponible");
+        }
     }
 }
