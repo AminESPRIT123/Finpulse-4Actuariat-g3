@@ -39,6 +39,13 @@ public class InvoiceController {
                 .body(service.findAll());
     }
 
+    // S4 : appelé par MS4 Risques (OpenFeign) -> factures échues et créances par client
+    // (déclaré avant /{id} : Spring privilégie de toute façon le chemin littéral "overdue")
+    @GetMapping("/overdue")
+    public List<InvoiceResponse> findOverdue(@RequestParam UUID companyId) {
+        return service.findOverdue(companyId);
+    }
+
     @GetMapping("/{id}")
     public InvoiceResponse findById(@PathVariable UUID id) {
         return service.findById(id);

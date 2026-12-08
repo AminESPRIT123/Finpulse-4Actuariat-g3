@@ -1,14 +1,20 @@
 package tn.esprit.facturation.service;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-import tn.esprit.facturation.dto.*;
+import tn.esprit.facturation.client.EntrepriseClient;
+import tn.esprit.facturation.client.PartnerDto;
+import tn.esprit.facturation.dto.InvoiceRequest;
+import tn.esprit.facturation.dto.InvoiceResponse;
 import tn.esprit.facturation.entity.Invoice;
-import tn.esprit.facturation.entity.InvoiceLine;
+import tn.esprit.facturation.entity.InvoiceStatus;
+import tn.esprit.facturation.exception.BadRequestException;
+import tn.esprit.facturation.exception.BusinessException;
+import tn.esprit.facturation.exception.ResourceNotFoundException;
+import tn.esprit.facturation.mapper.InvoiceMapper;
 import tn.esprit.facturation.repository.InvoiceRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,75 +23,86 @@ import java.util.UUID;
 public class InvoiceService {
 
     private final InvoiceRepository repository;
+    private final EntrepriseClient entrepriseClient;   // S1 : appel synchrone vers MS1
 
-    public InvoiceService(InvoiceRepository repository) {
+    public InvoiceService(InvoiceRepository repository, EntrepriseClient entrepriseClient) {
         this.repository = repository;
+        this.entrepriseClient = entrepriseClient;
     }
 
     // CREATE
     public InvoiceResponse create(InvoiceRequest request) {
+        checkDates(request);
+        PartnerDto partner = validatePartner(request);   // 404 / 503 si MS1 refuse ou est en panne
         Invoice invoice = new Invoice();
         invoice.setReference("FAC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        fill(invoice, request);
-        return toResponse(repository.save(invoice));
+        InvoiceMapper.updateEntity(invoice, request, partner.name());
+        return InvoiceMapper.toResponse(repository.save(invoice));
     }
 
     // READ (toutes)
+    @Transactional(readOnly = true)
     public List<InvoiceResponse> findAll() {
-        return repository.findAll().stream().map(this::toResponse).toList();
+        return repository.findAll().stream().map(InvoiceMapper::toResponse).toList();
     }
 
     // READ (une)
+    @Transactional(readOnly = true)
     public InvoiceResponse findById(UUID id) {
-        return toResponse(get(id));
+        return InvoiceMapper.toResponse(get(id));
     }
 
     // UPDATE (seulement si brouillon)
     public InvoiceResponse update(UUID id, InvoiceRequest request) {
         Invoice invoice = get(id);
         if (!invoice.isDraft()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Facture déjà émise : modification impossible");
+            throw new BusinessException("Facture déjà émise : modification impossible");
         }
-        fill(invoice, request);
-        return toResponse(repository.saveAndFlush(invoice));
+        checkDates(request);
+        PartnerDto partner = validatePartner(request);
+        InvoiceMapper.updateEntity(invoice, request, partner.name());
+        return InvoiceMapper.toResponse(repository.saveAndFlush(invoice));
     }
 
     // DELETE (seulement si brouillon)
     public void delete(UUID id) {
         Invoice invoice = get(id);
         if (!invoice.isDraft()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Facture déjà émise : suppression impossible");
+            throw new BusinessException("Facture déjà émise : suppression impossible");
         }
         repository.delete(invoice);
+    }
+
+    // S4 (fournisseur pour MS4 Risques) : factures émises, non soldées, dont l'échéance est dépassée
+    @Transactional(readOnly = true)
+    public List<InvoiceResponse> findOverdue(UUID companyId) {
+        return repository.findByCompanyIdAndStatusInAndDueDateBefore(companyId,
+                        List.of(InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID, InvoiceStatus.OVERDUE),
+                        LocalDate.now())
+                .stream().map(InvoiceMapper::toResponse).toList();
     }
 
     // ---- outils ----
     private Invoice get(UUID id) {
         return repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facture " + id + " introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Facture " + id + " introuvable"));
     }
 
-    // requête JSON -> entité
-    private void fill(Invoice invoice, InvoiceRequest r) {
-        invoice.setCompanyId(r.companyId());
-        invoice.setPartnerId(r.partnerId());
-        invoice.setPartnerName(r.partnerName());
-        invoice.setType(r.type());
-        invoice.setIssueDate(r.issueDate());
-        invoice.setDueDate(r.dueDate());
-        invoice.replaceLines(r.lines().stream()
-                .map(l -> new InvoiceLine(l.description(), l.quantity(), l.unitPrice(), l.vatRate()))
-                .toList());
+    /** S1 : valide le partenaire auprès de MS1 avant d'enregistrer la facture */
+    private PartnerDto validatePartner(InvoiceRequest request) {
+        PartnerDto partner = entrepriseClient.getPartner(request.partnerId());
+        if (!request.companyId().equals(partner.companyId())) {
+            throw new BadRequestException("Ce partenaire n'appartient pas à l'entreprise " + request.companyId());
+        }
+        if ("INACTIVE".equals(partner.status())) {
+            throw new BusinessException("Partenaire " + partner.name() + " inactif : facturation impossible");
+        }
+        return partner;
     }
 
-    // entité -> réponse JSON
-    private InvoiceResponse toResponse(Invoice i) {
-        return new InvoiceResponse(i.getId(), i.getReference(), i.getCompanyId(), i.getPartnerId(),
-                i.getPartnerName(), i.getType(), i.getIssueDate(), i.getDueDate(),
-                i.getTotalAmount(), i.getPaidAmount(), i.remainingAmount(), i.getStatus(),
-                i.getLines().stream()
-                        .map(l -> new InvoiceLineResponse(l.getId(), l.getDescription(), l.getQuantity(),
-                                l.getUnitPrice(), l.getVatRate(), l.amountInclVat()))
-                        .toList());
+    private void checkDates(InvoiceRequest request) {
+        if (request.dueDate().isBefore(request.issueDate())) {
+            throw new BadRequestException("dueDate doit être postérieure ou égale à issueDate");
+        }
     }
 }
