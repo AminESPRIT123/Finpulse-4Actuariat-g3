@@ -17,8 +17,8 @@ public class RiskAlert {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private Long companyId;
+
+    private UUID companyId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -52,6 +52,8 @@ public class RiskAlert {
     public void setFactureId(UUID factureId) { this.factureId = factureId; }
     public RiskAlert() {
     }
+    public UUID getCompanyId() { return companyId; }
+    public void setCompanyId(UUID companyId) { this.companyId = companyId; }
 
     @PrePersist
     public void prePersist() {
@@ -74,13 +76,8 @@ public class RiskAlert {
         this.id = id;
     }
 
-    public Long getCompanyId() {
-        return companyId;
-    }
 
-    public void setCompanyId(Long companyId) {
-        this.companyId = companyId;
-    }
+
 
     public RiskType getType() {
         return type;

@@ -1,7 +1,7 @@
 package tn.esprit.risques.controller;
 
 import jakarta.validation.Valid;
-
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -58,7 +58,7 @@ public class RiskAlertController {
     // READ BY COMPANY
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<RiskAlert>> getAlertsByCompany(
-            @PathVariable("companyId") Long companyId) {
+            @PathVariable("companyId") UUID companyId) {
 
         return ResponseEntity.ok(service.getAlertsByCompany(companyId));
     }

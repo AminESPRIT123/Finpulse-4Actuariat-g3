@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.UUID;
 
 import tn.esprit.risques.dto.Entreprise;
 import tn.esprit.risques.dto.Facture;
@@ -71,7 +72,7 @@ public class RiskAlertService {
 
     // READ BY COMPANY
     @Transactional(readOnly = true)
-    public List<RiskAlert> getAlertsByCompany(Long companyId) {
+    public List<RiskAlert> getAlertsByCompany(UUID companyId) {
         return repository.findByCompanyId(companyId);
     }
 

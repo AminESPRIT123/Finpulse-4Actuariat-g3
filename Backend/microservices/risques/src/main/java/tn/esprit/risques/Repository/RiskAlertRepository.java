@@ -1,3 +1,4 @@
+
 package tn.esprit.risques.Repository;
 
 import tn.esprit.risques.entity.RiskAlert;
@@ -8,23 +9,20 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.UUID;
 
 @Repository
 public interface RiskAlertRepository
         extends JpaRepository<RiskAlert, Long> {
 
-    // Rechercher les alertes d'une entreprise
-    List<RiskAlert> findByCompanyId(Long companyId);
+    List<RiskAlert> findByCompanyId(UUID companyId);
 
-    // Rechercher les alertes par statut
     List<RiskAlert> findByStatus(RiskStatus status);
 
-    // Rechercher les alertes par type
     List<RiskAlert> findByType(RiskType type);
 
-    // Rechercher les alertes d'une entreprise par statut
     List<RiskAlert> findByCompanyIdAndStatus(
-            Long companyId,
+            UUID companyId,
             RiskStatus status
     );
 }
