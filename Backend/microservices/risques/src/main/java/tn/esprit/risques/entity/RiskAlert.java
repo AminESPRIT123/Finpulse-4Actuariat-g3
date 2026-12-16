@@ -7,17 +7,20 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.UUID;
 
 @Entity
-@Table(name = "risk_alerts")
+@Table(name = "risk_alert",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"factureId", "type"}))
+
 public class RiskAlert {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private Long companyId;
+
+    private UUID companyId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -46,9 +49,13 @@ public class RiskAlert {
     private String resolvedBy;
 
     private LocalDateTime resolvedAt;
-
+    private UUID factureId;
+    public UUID getFactureId() { return factureId; }
+    public void setFactureId(UUID factureId) { this.factureId = factureId; }
     public RiskAlert() {
     }
+    public UUID getCompanyId() { return companyId; }
+    public void setCompanyId(UUID companyId) { this.companyId = companyId; }
 
     @PrePersist
     public void prePersist() {
@@ -71,13 +78,8 @@ public class RiskAlert {
         this.id = id;
     }
 
-    public Long getCompanyId() {
-        return companyId;
-    }
 
-    public void setCompanyId(Long companyId) {
-        this.companyId = companyId;
-    }
+
 
     public RiskType getType() {
         return type;
