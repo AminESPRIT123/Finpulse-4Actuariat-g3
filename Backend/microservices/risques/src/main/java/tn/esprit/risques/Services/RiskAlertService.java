@@ -1,23 +1,25 @@
-package tn.esprit.risques.service;
+package tn.esprit.risques.Services;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-import java.util.UUID;
 
+import tn.esprit.risques.Repository.RiskAlertRepository;
 import tn.esprit.risques.dto.Entreprise;
 import tn.esprit.risques.dto.Facture;
 import tn.esprit.risques.dto.RiskAlertRequest;
 import tn.esprit.risques.dto.RisqueResponse;
 import tn.esprit.risques.entity.RiskAlert;
 import tn.esprit.risques.entity.RiskStatus;
+import tn.esprit.risques.exception.BadRequestException;
+import tn.esprit.risques.exception.BusinessException;
+import tn.esprit.risques.exception.ResourceNotFoundException;
 import tn.esprit.risques.feignClient.EntrepriseClient;
 import tn.esprit.risques.feignClient.FacturationClient;
-import tn.esprit.risques.Repository.RiskAlertRepository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class RiskAlertService {
@@ -37,16 +39,13 @@ public class RiskAlertService {
     // CREATE
     public RiskAlert createAlert(RiskAlertRequest request) {
 
-        // Appels Feign AVANT toute écriture en base (404 géré par FeignExceptionHandler)
-        validateRemoteReferences(request);
+        validate(request, null);
 
         RiskAlert alert = new RiskAlert();
         fillAlert(alert, request);
 
         alert.setStatus(
-                request.getStatus() == null
-                        ? RiskStatus.OPEN
-                        : request.getStatus()
+                request.getStatus() == null ? RiskStatus.OPEN : request.getStatus()
         );
 
         updateResolutionInformation(alert, request);
@@ -54,9 +53,18 @@ public class RiskAlertService {
         return repository.save(alert);
     }
 
-    // READ ALL
+    // READ ALL (filtres optionnels companyId / factureId)
     @Transactional(readOnly = true)
-    public List<RiskAlert> getAllAlerts() {
+    public List<RiskAlert> searchAlerts(UUID companyId, UUID factureId) {
+        if (companyId != null && factureId != null) {
+            return repository.findByCompanyIdAndFactureId(companyId, factureId);
+        }
+        if (companyId != null) {
+            return repository.findByCompanyId(companyId);
+        }
+        if (factureId != null) {
+            return repository.findByFactureId(factureId);
+        }
         return repository.findAll();
     }
 
@@ -64,10 +72,8 @@ public class RiskAlertService {
     @Transactional(readOnly = true)
     public RiskAlert getAlertById(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Risk alert not found with id: " + id
-                ));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Risk alert not found with id: " + id));
     }
 
     // READ BY COMPANY
@@ -76,7 +82,7 @@ public class RiskAlertService {
         return repository.findByCompanyId(companyId);
     }
 
-    // READ DETAILS : alerte + entreprise + facture (appels OpenFeign)
+    // READ DETAILS : alerte + entreprise + facture (2 appels OpenFeign)
     public RisqueResponse getAlertDetails(Long id) {
 
         RiskAlert alert = getAlertById(id);
@@ -101,9 +107,10 @@ public class RiskAlertService {
     // UPDATE
     public RiskAlert updateAlert(Long id, RiskAlertRequest request) {
 
-        validateRemoteReferences(request);
-
         RiskAlert alert = getAlertById(id);
+
+        validate(request, id);
+
         fillAlert(alert, request);
 
         if (request.getStatus() != null) {
@@ -121,18 +128,54 @@ public class RiskAlertService {
         repository.delete(alert);
     }
 
-    // ------------------------------------------------------------------ privé
+    // ------------------------------------------------------------------ règles métier
 
-    // Vérifie que l'entreprise (et la facture si fournie) existent dans les autres microservices
-    private void validateRemoteReferences(RiskAlertRequest request) {
-        entrepriseClient.findById(request.getCompanyId());
+    /**
+     * Règle 1 : l'entreprise doit exister            -> 404 (Feign NotFound)
+     * Règle 2 : la facture doit exister (si fournie) -> 404 (Feign NotFound)
+     * Règle 3 : la facture ne doit pas être soldée   -> 409 BusinessException
+     * Règle 4 : une seule alerte par (facture, type) -> 409 BusinessException
+     * Règle 5 : la facture appartient à l'entreprise -> 400 BadRequestException
+     */
+    private void validate(RiskAlertRequest request, Long currentId) {
 
-        if (request.getFactureId() != null) {
-            facturationClient.findById(request.getFactureId());
+        entrepriseClient.findById(request.getCompanyId());                       // règle 1
+
+        if (request.getFactureId() == null) {
+            return;
+        }
+
+        Facture facture = facturationClient.findById(request.getFactureId());    // règle 2
+
+        // règle 5 : facture d'une autre entreprise
+        if (facture.companyId() != null
+                && !facture.companyId().equals(request.getCompanyId())) {
+            throw new BadRequestException(
+                    "Cette facture n'appartient pas à l'entreprise indiquée");
+        }
+
+        // règle 3 : facture déjà soldée
+        if (facture.remainingAmount() != null
+                && facture.remainingAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException(
+                    "Cette facture est déjà soldée : aucun risque à signaler");
+        }
+
+        // règle 4 : doublon (en modification, on ignore l'alerte elle-même)
+        boolean duplicate = currentId == null
+                ? repository.existsByFactureIdAndType(
+                request.getFactureId(), request.getType())
+                : repository.existsByFactureIdAndTypeAndIdNot(
+                request.getFactureId(), request.getType(), currentId);
+
+        if (duplicate) {
+            throw new BusinessException(
+                    "Une alerte de ce type existe déjà pour cette facture");
         }
     }
 
-    // Copie les champs communs à la création et à la modification
+    // ------------------------------------------------------------------ privé
+
     private void fillAlert(RiskAlert alert, RiskAlertRequest request) {
         alert.setCompanyId(request.getCompanyId());
         alert.setFactureId(request.getFactureId());

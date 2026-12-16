@@ -1,4 +1,4 @@
-package tn.esprit.risques.controller;
+package tn.esprit.risques.Controller;
 
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -7,10 +7,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import tn.esprit.risques.Services.RiskAlertService;
 import tn.esprit.risques.dto.RiskAlertRequest;
 import tn.esprit.risques.dto.RisqueResponse;
 import tn.esprit.risques.entity.RiskAlert;
-import tn.esprit.risques.service.RiskAlertService;
+import tn.esprit.risques.Services.RiskAlertService;
 
 import java.util.List;
 import java.util.Map;
@@ -38,21 +39,13 @@ public class RiskAlertController {
         return ResponseEntity.status(HttpStatus.CREATED).body(alert);
     }
 
-    // READ ALL
+    // READ ALL (filtres optionnels : ?companyId=...&factureId=...)
     @GetMapping
-    public ResponseEntity<List<RiskAlert>> getAllAlerts() {
-        return ResponseEntity.ok(service.getAllAlerts());
-    }
+    public ResponseEntity<List<RiskAlert>> getAllAlerts(
+            @RequestParam(name = "companyId", required = false) UUID companyId,
+            @RequestParam(name = "factureId", required = false) UUID factureId) {
 
-    // TEST WEIGHTED LOAD BALANCER
-    @GetMapping("/instance")
-    public ResponseEntity<Map<String, String>> getInstance() {
-        return ResponseEntity.ok(
-                Map.of(
-                        "service", "RISQUES",
-                        "port", serverPort
-                )
-        );
+        return ResponseEntity.ok(service.searchAlerts(companyId, factureId));
     }
 
     // READ BY COMPANY

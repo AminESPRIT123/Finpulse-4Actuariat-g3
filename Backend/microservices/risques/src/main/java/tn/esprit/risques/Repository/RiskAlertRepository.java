@@ -25,4 +25,11 @@ public interface RiskAlertRepository
             UUID companyId,
             RiskStatus status
     );
+    // règle 4 : unicité
+    boolean existsByFactureIdAndType(UUID factureId, RiskType type);
+    boolean existsByFactureIdAndTypeAndIdNot(UUID factureId, RiskType type, Long id);
+
+    // filtres optionnels de la liste
+    List<RiskAlert> findByFactureId(UUID factureId);
+    List<RiskAlert> findByCompanyIdAndFactureId(UUID companyId, UUID factureId);
 }

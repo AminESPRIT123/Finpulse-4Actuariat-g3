@@ -13,29 +13,25 @@ public class FeignExceptionHandler {
 
     // Entreprise ou facture introuvable
     @ExceptionHandler(FeignException.NotFound.class)
-    public ResponseEntity<String> remoteNotFound(
-            FeignException.NotFound e) {
-
+    public ResponseEntity<String> notFound(FeignException.NotFound e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body("Entreprise ou facture introuvable : " + e.getMessage());
+                .body("Entreprise ou facture introuvable");
     }
 
-    // Réponse JSON illisible
     @ExceptionHandler(DecodeException.class)
-    public ResponseEntity<String> remoteUnreadable(
-            DecodeException e) {
-
+    public ResponseEntity<String> unreadable(DecodeException e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body("Réponse illisible : " + e.getMessage());
     }
 
-    // Erreur de communication avec un microservice distant
     @ExceptionHandler(FeignException.class)
-    public ResponseEntity<String> remoteUnavailable(
-            FeignException e) {
-
+    public ResponseEntity<String> other(FeignException e) {
+        // status -1 = service injoignable
+        if (e.status() >= 400 && e.status() < 500) {
+            return ResponseEntity.status(e.status())
+                    .body("Erreur du microservice distant : " + e.getMessage());
+        }
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body("Microservice Entreprise ou Facturation indisponible : "
-                        + e.getMessage());
+                .body("Microservice Entreprise ou Facturation indisponible");
     }
 }

@@ -10,7 +10,9 @@ import java.util.Map;
 import java.util.UUID;
 
 @Entity
-@Table(name = "risk_alerts")
+@Table(name = "risk_alert",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"factureId", "type"}))
+
 public class RiskAlert {
 
     @Id
