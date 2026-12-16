@@ -26,7 +26,7 @@ public class InvoiceProducer {
                 + event.reference() + ", montant " + event.amount());
     }
 
-    /** Règlement enregistré -> paymentRecordedQueue (utilisé quand l'endpoint de paiement existera) */
+    /** Règlement enregistré -> paymentRecordedQueue (appelé par InvoiceService.recordPayment) */
     public void envoyerPaiementEnregistre(PaymentRecordedEvent event) {
         rabbitTemplate.convertAndSend(RabbitMQConfig.PAYMENT_RECORDED_QUEUE, event);
         System.out.println("Événement envoyé à RabbitMQ (" + RabbitMQConfig.PAYMENT_RECORDED_QUEUE + ") : facture "

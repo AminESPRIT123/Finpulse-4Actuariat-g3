@@ -21,5 +21,6 @@ public record InvoiceResponse(
         BigDecimal paidAmount,
         BigDecimal remainingAmount,
         InvoiceStatus status,
-        List<InvoiceLineResponse> lines
+        List<InvoiceLineResponse> lines,
+        List<PaymentResponse> payments   // historique des règlements (vide tant que non émise)
 ) {}

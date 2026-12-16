@@ -6,7 +6,9 @@ import tn.esprit.facturation.client.EntrepriseClient;
 import tn.esprit.facturation.client.PartnerDto;
 import tn.esprit.facturation.dto.InvoiceRequest;
 import tn.esprit.facturation.dto.InvoiceResponse;
+import tn.esprit.facturation.dto.PaymentRequest;
 import tn.esprit.facturation.dto.event.InvoiceCreatedEvent;
+import tn.esprit.facturation.dto.event.PaymentRecordedEvent;
 import tn.esprit.facturation.entity.Invoice;
 import tn.esprit.facturation.entity.InvoiceStatus;
 import tn.esprit.facturation.exception.BadRequestException;
@@ -87,6 +89,49 @@ public class InvoiceService {
             throw new BusinessException("Facture déjà émise : suppression impossible");
         }
         repository.delete(invoice);
+    }
+
+    // ÉMISSION : brouillon -> PENDING (la facture n'est plus modifiable et peut être réglée)
+    public InvoiceResponse issue(UUID id) {
+        Invoice invoice = get(id);
+        if (!invoice.isDraft()) {
+            throw new BusinessException("Facture " + invoice.getReference() + " déjà émise");
+        }
+        invoice.issue();
+        return InvoiceMapper.toResponse(repository.saveAndFlush(invoice));
+    }
+
+    // RÈGLEMENT : met à jour le montant payé et le statut, puis publie PaymentRecorded (MS3)
+    public InvoiceResponse recordPayment(UUID id, PaymentRequest request) {
+        Invoice invoice = get(id);
+
+        // 1. Règles métier
+        if (invoice.isDraft()) {
+            throw new BusinessException("Facture " + invoice.getReference() + " non émise : règlement impossible");
+        }
+        if (invoice.getStatus() == InvoiceStatus.PAID) {
+            throw new BusinessException("Facture " + invoice.getReference() + " déjà soldée");
+        }
+        if (request.amount().compareTo(invoice.remainingAmount()) > 0) {
+            throw new BadRequestException("Le montant (" + request.amount()
+                    + ") dépasse le reste à payer (" + invoice.remainingAmount() + ")");
+        }
+        if (request.paymentDate().isBefore(invoice.getIssueDate())) {
+            throw new BadRequestException("paymentDate doit être postérieure ou égale à la date d'émission");
+        }
+        if (request.paymentDate().isAfter(LocalDate.now())) {
+            throw new BadRequestException("paymentDate ne peut pas être dans le futur");
+        }
+
+        // 2. Mise à jour de la facture (paidAmount + statut PARTIALLY_PAID ou PAID)
+        invoice.addPayment(InvoiceMapper.toEntity(request));
+        Invoice saved = repository.saveAndFlush(invoice);
+
+        // 3. Publication asynchrone dans RabbitMQ (consommée par MS3 Trésorerie)
+        invoiceProducer.envoyerPaiementEnregistre(
+                PaymentRecordedEvent.from(saved, request.amount(), request.paymentDate()));
+
+        return InvoiceMapper.toResponse(saved);
     }
 
     // S4 (fournisseur pour MS4 Risques) : factures émises, non soldées, dont l'échéance est dépassée
