@@ -6,12 +6,14 @@ import tn.esprit.facturation.client.EntrepriseClient;
 import tn.esprit.facturation.client.PartnerDto;
 import tn.esprit.facturation.dto.InvoiceRequest;
 import tn.esprit.facturation.dto.InvoiceResponse;
+import tn.esprit.facturation.dto.event.InvoiceCreatedEvent;
 import tn.esprit.facturation.entity.Invoice;
 import tn.esprit.facturation.entity.InvoiceStatus;
 import tn.esprit.facturation.exception.BadRequestException;
 import tn.esprit.facturation.exception.BusinessException;
 import tn.esprit.facturation.exception.ResourceNotFoundException;
 import tn.esprit.facturation.mapper.InvoiceMapper;
+import tn.esprit.facturation.producer.InvoiceProducer;
 import tn.esprit.facturation.repository.InvoiceRepository;
 
 import java.time.LocalDate;
@@ -24,20 +26,34 @@ public class InvoiceService {
 
     private final InvoiceRepository repository;
     private final EntrepriseClient entrepriseClient;   // S1 : appel synchrone vers MS1
+    private final InvoiceProducer invoiceProducer;     // A1 : publication asynchrone vers MS3 (RabbitMQ)
 
-    public InvoiceService(InvoiceRepository repository, EntrepriseClient entrepriseClient) {
+    public InvoiceService(InvoiceRepository repository, EntrepriseClient entrepriseClient,
+                          InvoiceProducer invoiceProducer) {
         this.repository = repository;
         this.entrepriseClient = entrepriseClient;
+        this.invoiceProducer = invoiceProducer;
     }
 
     // CREATE
     public InvoiceResponse create(InvoiceRequest request) {
+        // 1. Vérifications (dates + partenaire auprès de MS1)
         checkDates(request);
         PartnerDto partner = validatePartner(request);   // 404 / 503 si MS1 refuse ou est en panne
+
+        // 2. Création et mapping de l'entité
         Invoice invoice = new Invoice();
         invoice.setReference("FAC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         InvoiceMapper.updateEntity(invoice, request, partner.name());
-        return InvoiceMapper.toResponse(repository.save(invoice));
+
+        // 3. Sauvegarde en MySQL
+        Invoice savedInvoice = repository.save(invoice);
+
+        // 4. Publication asynchrone dans RabbitMQ (consommée par MS3 Trésorerie)
+        invoiceProducer.envoyerFactureCreee(InvoiceCreatedEvent.from(savedInvoice));
+
+        // 5. Réponse REST habituelle
+        return InvoiceMapper.toResponse(savedInvoice);
     }
 
     // READ (toutes)
