@@ -1,0 +1,57 @@
+<form class="payment-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="head">
+    <strong>Nouveau règlement</strong>
+    <span class="muted">Reste à régler : {{ invoice().remainingAmount | fpMoney }}</span>
+  </div>
+
+  <div class="grid">
+    <label class="fp-field">
+      Montant (TND)
+      <span class="amount-row">
+        <input
+          type="number"
+          min="0.001"
+          step="0.001"
+          formControlName="amount"
+          [class.is-invalid]="form.controls.amount.invalid && form.controls.amount.touched"
+        />
+        <button type="button" class="full" (click)="setFull()">Solde</button>
+      </span>
+      @if (form.controls.amount.hasError('max') && form.controls.amount.touched) {
+        <span class="error">Dépasse le reste à régler.</span>
+      } @else if (form.controls.amount.invalid && form.controls.amount.touched) {
+        <span class="error">Montant strictement positif requis.</span>
+      }
+    </label>
+
+    <label class="fp-field">
+      Date du règlement
+      <input type="date" formControlName="paymentDate" [min]="invoice().issueDate" [max]="today" />
+    </label>
+
+    <label class="fp-field">
+      Moyen
+      <select formControlName="method">
+        @for (m of methods; track m[0]) {
+          <option [value]="m[0]">{{ m[1] }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="fp-field">
+      Référence (facultatif)
+      <input formControlName="reference" maxlength="60" placeholder="N° de chèque, de virement…" />
+    </label>
+  </div>
+
+  @if (submitError()) {
+    <div class="alert" role="alert">{{ submitError() }}</div>
+  }
+
+  <div class="actions">
+    <button type="button" class="fp-btn fp-btn--secondary" (click)="cancelled.emit()">Annuler</button>
+    <button type="submit" class="fp-btn fp-btn--success" [disabled]="submitting()">
+      {{ submitting() ? 'Enregistrement…' : 'Enregistrer le règlement' }}
+    </button>
+  </div>
+</form>

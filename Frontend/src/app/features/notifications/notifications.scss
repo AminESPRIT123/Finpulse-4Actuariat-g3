@@ -1,0 +1,143 @@
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.feed {
+  max-width: 880px;
+}
+
+.day {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fp-muted);
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--fp-border);
+  border-radius: var(--fp-radius);
+  background: #fff;
+
+  &.unread {
+    background: var(--fp-violet-50);
+    border-color: var(--fp-violet-100);
+  }
+}
+
+.sev {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+
+  &.sev-high {
+    background: var(--fp-danger);
+  }
+
+  &.sev-medium {
+    background: var(--fp-warning);
+  }
+
+  &.sev-low {
+    background: var(--fp-success);
+  }
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+
+  p {
+    margin: 6px 0;
+    font-size: 14px;
+    color: var(--fp-ink-2);
+    overflow-wrap: anywhere;
+  }
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.new {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fp-pink-600);
+  text-transform: uppercase;
+}
+
+.meta {
+  font-size: 12px;
+  color: var(--fp-muted);
+
+  a {
+    color: var(--fp-violet-700);
+    font-weight: 600;
+  }
+}
+
+.item-actions {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.link-btn {
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fp-violet-700);
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #d9ccf5;
+  border-radius: var(--fp-radius-sm);
+  font: inherit;
+  resize: vertical;
+}
+
+@media (max-width: 560px) {
+  .item {
+    flex-wrap: wrap;
+  }
+
+  .item-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

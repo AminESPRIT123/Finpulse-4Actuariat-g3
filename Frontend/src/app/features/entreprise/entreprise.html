@@ -1,0 +1,292 @@
+<header class="fp-page-header">
+  <div class="fp-page-title">
+    <span class="fp-eyebrow">MS1 · Entreprise &amp; tiers</span>
+    <h1>Votre entreprise et ses partenaires</h1>
+  </div>
+  @if (auth.isAdmin()) {
+    <button type="button" class="fp-btn fp-btn--primary" (click)="openCompanyForm('new')">+ Nouvelle entreprise</button>
+  }
+</header>
+
+@if (toast()) {
+  <div class="fp-toast" role="status">{{ toast() }}</div>
+}
+
+@if (context.loading()) {
+  <div class="fp-card fp-state">Chargement des entreprises…</div>
+} @else if (context.error()) {
+  <div class="fp-card fp-state error" role="alert">
+    <strong>MS1 ne répond pas.</strong>
+    <span>{{ context.error() }}</span>
+    <button type="button" class="fp-btn fp-btn--secondary" (click)="context.load()">Réessayer</button>
+  </div>
+} @else if (!context.company()) {
+  <div class="fp-card fp-state">
+    <strong>Aucune entreprise enregistrée.</strong>
+    @if (auth.isAdmin()) {
+      <button type="button" class="fp-btn fp-btn--primary" (click)="openCompanyForm('new')">Créer la première entreprise</button>
+    } @else {
+      <span>Un ADMIN doit d’abord créer l’entreprise.</span>
+    }
+  </div>
+} @else {
+  @let company = context.company()!;
+
+  <div class="fp-row fp-section">
+    <!-- Fiche -->
+    <section class="fp-card profile">
+      <div class="profile-head">
+        <div class="avatar">{{ company.name.slice(0, 2).toUpperCase() }}</div>
+        <div class="profile-title">
+          <strong>{{ company.name }}</strong>
+          <span class="fp-muted">Créée le {{ company.createdAt | date: 'dd/MM/yyyy' }}</span>
+        </div>
+        @if (auth.isAdmin()) {
+          <button type="button" class="fp-btn fp-btn--secondary" (click)="openCompanyForm(company)">Modifier</button>
+        }
+      </div>
+      <dl class="facts">
+        <div><dt>Matricule fiscal</dt><dd>{{ company.taxId }}</dd></div>
+        <div><dt>Devise</dt><dd>{{ company.currency }}</dd></div>
+        <div><dt>Solde initial</dt><dd>{{ company.initialBalance | fpMoney: company.currency }}</dd></div>
+        <div>
+          <dt>Identifiant</dt>
+          <dd class="id-cell">
+            <code>{{ company.id.slice(0, 8) }}…</code>
+            <button type="button" class="link-btn" (click)="copy(company.id)">
+              {{ copiedId() === company.id ? 'Copié ✓' : 'Copier' }}
+            </button>
+          </dd>
+        </div>
+      </dl>
+      @if (auth.isAdmin()) {
+        <button type="button" class="danger-link" (click)="deleteCompany(company)">Supprimer cette entreprise</button>
+      }
+    </section>
+
+    <!-- Paramètres financiers -->
+    <section class="fp-card settings">
+      <div class="fp-card-head">
+        <h2 class="fp-card-title">Paramètres financiers</h2>
+        <span class="fp-chip" [class]="auth.isAdmin() ? 'fp-chip--violet' : 'fp-chip--neutral'">
+          {{ auth.isAdmin() ? 'Modifiable (ADMIN)' : 'Lecture seule' }}
+        </span>
+      </div>
+      <p class="fp-muted intro">Utilisés par MS3 (prévisions) et MS4 (règles de risque).</p>
+
+      @switch (settingsState()) {
+        @case ('loading') {
+          <div class="fp-state">Chargement…</div>
+        }
+        @case ('error') {
+          <div class="fp-alert" role="alert">{{ settingsError() }}</div>
+        }
+        @default {
+          @if (settingsState() === 'missing') {
+            <div class="fp-info">
+              Paramètres pas encore configurés.
+              {{ auth.isAdmin() ? 'Renseignez-les puis enregistrez.' : 'Un ADMIN doit les renseigner.' }}
+            </div>
+          }
+          <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()" class="settings-form" novalidate>
+            <div class="fp-grid-2">
+              <label class="fp-field">
+                Seuil minimal de trésorerie (TND)
+                <input type="number" min="0" step="0.001" formControlName="minCashThreshold"
+                       [class.is-invalid]="settingsForm.controls.minCashThreshold.invalid && settingsForm.controls.minCashThreshold.touched" />
+              </label>
+              <label class="fp-field">
+                Concentration max. par client (%)
+                <input type="number" min="0" max="100" step="0.01" formControlName="concentrationPercent"
+                       [class.is-invalid]="settingsForm.controls.concentrationPercent.invalid && settingsForm.controls.concentrationPercent.touched" />
+              </label>
+              <label class="fp-field">
+                Sorties max. par période (TND)
+                <input type="number" min="0" step="0.001" formControlName="maxOutflowPerPeriod"
+                       [class.is-invalid]="settingsForm.controls.maxOutflowPerPeriod.invalid && settingsForm.controls.maxOutflowPerPeriod.touched" />
+              </label>
+            </div>
+            @if (settingsError()) {
+              <div class="fp-alert" role="alert">{{ settingsError() }}</div>
+            }
+            @if (auth.isAdmin()) {
+              <div class="actions">
+                <button type="submit" class="fp-btn fp-btn--primary" [disabled]="settingsSaving()">
+                  {{ settingsSaving() ? 'Enregistrement…' : 'Enregistrer' }}
+                </button>
+              </div>
+            }
+          </form>
+        }
+      }
+    </section>
+  </div>
+
+  <!-- Partenaires -->
+  <section class="fp-card fp-section">
+    <div class="fp-card-head">
+      <h2 class="fp-card-title">Clients et fournisseurs</h2>
+    </div>
+
+    <div class="partners-layout">
+      <form class="partner-form" [formGroup]="partnerForm" (ngSubmit)="createPartner()" novalidate>
+        <span class="section-title">Nouveau partenaire</span>
+        <label class="fp-field">
+          Nom
+          <input formControlName="name" maxlength="150" placeholder="ex. Sahel Agro"
+                 [class.is-invalid]="partnerForm.controls.name.invalid && partnerForm.controls.name.touched" />
+        </label>
+        <div class="fp-segmented" role="group" aria-label="Type de partenaire">
+          <button type="button" [class.active]="partnerForm.controls.type.value === 'CLIENT'"
+                  (click)="partnerForm.controls.type.setValue('CLIENT')">Client</button>
+          <button type="button" [class.active]="partnerForm.controls.type.value === 'SUPPLIER'"
+                  (click)="partnerForm.controls.type.setValue('SUPPLIER')">Fournisseur</button>
+        </div>
+        <button type="submit" class="fp-btn fp-btn--primary" [disabled]="partnerSaving()">
+          {{ partnerSaving() ? 'Création…' : 'Créer le partenaire' }}
+        </button>
+
+        <span class="section-title lookup-title">Retrouver un partenaire existant</span>
+        <form class="lookup" [formGroup]="lookupForm" (ngSubmit)="lookupPartner()" novalidate>
+          <input formControlName="id" placeholder="Identifiant (UUID)" aria-label="Identifiant du partenaire"
+                 [class.is-invalid]="lookupForm.invalid && lookupForm.touched" />
+          <button type="submit" class="fp-btn fp-btn--secondary">Ajouter</button>
+        </form>
+
+        @if (partnerError()) {
+          <div class="fp-alert" role="alert">{{ partnerError() }}</div>
+        }
+      </form>
+
+      <div class="partner-list">
+        @if (partners().length === 0) {
+          <div class="fp-state">
+            <strong>Aucun partenaire dans la liste.</strong>
+            <span>Créez-en un : son identifiant servira pour les factures (MS2).</span>
+          </div>
+        } @else {
+          <div class="fp-table-wrap">
+            <table class="fp-table">
+              <thead>
+                <tr>
+                  <th scope="col">Partenaire</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Statut</th>
+                  <th scope="col">Identifiant</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of partners(); track p.id) {
+                  <tr>
+                    <td><strong>{{ p.name }}</strong></td>
+                    <td>
+                      <span class="fp-chip" [class]="p.type === 'CLIENT' ? 'fp-chip--violet' : 'fp-chip--pink'">
+                        {{ p.type === 'CLIENT' ? 'Client' : 'Fournisseur' }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="fp-chip" [class]="p.status === 'ACTIVE' ? 'fp-chip--success' : 'fp-chip--neutral'">
+                        {{ p.status === 'ACTIVE' ? 'Actif' : 'Inactif' }}
+                      </span>
+                    </td>
+                    <td>
+                      <code>{{ p.id.slice(0, 8) }}…</code>
+                      <button type="button" class="link-btn" (click)="copy(p.id)">
+                        {{ copiedId() === p.id ? 'Copié ✓' : 'Copier' }}
+                      </button>
+                    </td>
+                    <td class="num">
+                      <button type="button" class="fp-icon-btn" [attr.aria-label]="'Retirer ' + p.name + ' de la liste'"
+                              (click)="forgetPartner(p)">✕</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <p class="fp-hint note">
+          MS1 n’expose pas encore de liste des partenaires (GET /api/partners?companyId=…) :
+          cette liste est gardée dans le navigateur. Retirer une ligne ne supprime rien dans MS1.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Toutes les entreprises (ADMIN) -->
+  @if (auth.isAdmin() && context.companies().length > 1) {
+    <section class="fp-card fp-section all-companies">
+      <div class="fp-card-head">
+        <h2 class="fp-card-title">Toutes les entreprises ({{ context.companies().length }})</h2>
+      </div>
+      <div class="fp-table-wrap">
+        <table class="fp-table">
+          <thead>
+            <tr>
+              <th scope="col">Nom</th>
+              <th scope="col">Matricule</th>
+              <th scope="col" class="num">Solde initial</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of context.companies(); track c.id) {
+              <tr>
+                <td><strong>{{ c.name }}</strong></td>
+                <td>{{ c.taxId }}</td>
+                <td class="num">{{ c.initialBalance | fpMoney: c.currency }}</td>
+                <td class="num">
+                  @if (c.id === context.companyId()) {
+                    <span class="fp-chip fp-chip--violet">Courante</span>
+                  } @else {
+                    <button type="button" class="link-btn" (click)="context.select(c.id)">Travailler sur celle-ci</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}
+
+<!-- Formulaire entreprise -->
+@if (companyFormTarget(); as target) {
+  <button type="button" class="fp-overlay" aria-label="Fermer" (click)="companyFormTarget.set(null)"></button>
+  <section class="fp-drawer" role="dialog" aria-modal="true" aria-labelledby="company-form-title">
+    <header class="fp-drawer-head">
+      <h2 id="company-form-title">{{ target === 'new' ? 'Nouvelle entreprise' : 'Modifier la fiche' }}</h2>
+      <button type="button" class="fp-icon-btn" aria-label="Fermer" (click)="companyFormTarget.set(null)">✕</button>
+    </header>
+    <form class="fp-drawer-body" [formGroup]="companyForm" (ngSubmit)="saveCompany()" id="company-form" novalidate>
+      <label class="fp-field">
+        Raison sociale
+        <input formControlName="name" maxlength="150"
+               [class.is-invalid]="companyForm.controls.name.invalid && companyForm.controls.name.touched" />
+      </label>
+      <label class="fp-field">
+        Matricule fiscal
+        <input formControlName="taxId" maxlength="40" placeholder="ex. 1234567/A/M/000"
+               [class.is-invalid]="companyForm.controls.taxId.invalid && companyForm.controls.taxId.touched" />
+        <span class="fp-hint">Unique dans MS1.</span>
+      </label>
+      <label class="fp-field">
+        Solde initial de trésorerie (TND)
+        <input type="number" step="0.001" formControlName="initialBalance"
+               [class.is-invalid]="companyForm.controls.initialBalance.invalid && companyForm.controls.initialBalance.touched" />
+        <span class="fp-hint">Point de départ du calcul du solde dans MS3.</span>
+      </label>
+      @if (companyError()) {
+        <div class="fp-alert" role="alert">{{ companyError() }}</div>
+      }
+    </form>
+    <footer class="fp-drawer-foot">
+      <button type="button" class="fp-btn fp-btn--secondary" (click)="companyFormTarget.set(null)">Annuler</button>
+      <button type="submit" form="company-form" class="fp-btn fp-btn--primary" [disabled]="companySaving()">
+        {{ companySaving() ? 'Enregistrement…' : target === 'new' ? 'Créer' : 'Enregistrer' }}
+      </button>
+    </footer>
+  </section>
+}

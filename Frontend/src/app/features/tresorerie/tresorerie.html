@@ -1,0 +1,220 @@
+<header class="fp-page-header">
+  <div class="fp-page-title">
+    <span class="fp-eyebrow">MS3 · Trésorerie</span>
+    <h1>Trésorerie et prévisions</h1>
+  </div>
+  <button type="button" class="fp-btn fp-btn--primary" [disabled]="!context.companyId()" (click)="openForm('new')">
+    + Mouvement manuel
+  </button>
+</header>
+
+@if (toast()) {
+  <div class="fp-toast" role="status">{{ toast() }}</div>
+}
+
+@if (!context.companyId()) {
+  <div class="fp-card fp-state">
+    <strong>Aucune entreprise sélectionnée.</strong>
+    <span>Créez ou choisissez une entreprise (MS1) dans la barre du haut.</span>
+  </div>
+} @else if (error()) {
+  <div class="fp-card fp-state error" role="alert">
+    <strong>MS3 ne répond pas.</strong>
+    <span>{{ error() }}</span>
+    <button type="button" class="fp-btn fp-btn--secondary" (click)="reload()">Réessayer</button>
+  </div>
+} @else {
+  <!-- KPIs -->
+  <div class="fp-kpi-grid fp-section">
+    <div class="fp-card fp-kpi fp-kpi--strong">
+      <span class="fp-kpi-label">Solde actuel</span>
+      <span class="fp-kpi-value">{{ balance() | fpMoney }}</span>
+      <span class="fp-kpi-sub">Solde initial + mouvements réalisés</span>
+    </div>
+    @for (h of horizons(); track h.days) {
+      <div class="fp-card fp-kpi" [class.tension]="h.tension">
+        <span class="fp-kpi-label">Prévision J+{{ h.days }}</span>
+        <span class="fp-kpi-value">{{ h.end | fpMoney }}</span>
+        <span class="fp-kpi-sub" [class.up]="h.delta >= 0" [class.down]="h.delta < 0">
+          {{ h.delta >= 0 ? '▲' : '▼' }} {{ h.absDelta | fpMoney }}
+          @if (h.tension) {
+            · <strong>sous le seuil</strong>
+          }
+        </span>
+      </div>
+    }
+  </div>
+
+  <!-- Courbe -->
+  <section class="fp-card fp-section">
+    <div class="fp-card-head">
+      <h2 class="fp-card-title">Solde prévisionnel</h2>
+      <div class="fp-segmented" role="group" aria-label="Horizon">
+        @for (d of [30, 60, 90]; track d) {
+          <button type="button" [class.active]="horizon() === d" (click)="horizon.set($any(d))">{{ d }} j</button>
+        }
+      </div>
+    </div>
+    @if (loading()) {
+      <div class="fp-state">Chargement des mouvements…</div>
+    } @else {
+      <fp-forecast-chart [points]="chartPoints()" [threshold]="threshold()" />
+      <p class="fp-hint legend">
+        Calcul : solde actuel + mouvements <strong>prévus</strong> (factures émises via RabbitMQ et saisies manuelles).
+        @if (threshold() === null) {
+          Seuil minimal non défini (paramètres MS1).
+        } @else {
+          Seuil minimal : {{ threshold() | fpMoney }}.
+        }
+        @if (overdueExpected() > 0) {
+          <span class="warn">{{ overdueExpected() }} mouvement(s) prévu(s) en retard, comptés aujourd’hui.</span>
+        }
+      </p>
+    }
+  </section>
+
+  <!-- Mouvements -->
+  <section class="fp-card">
+    <div class="fp-card-head">
+      <h2 class="fp-card-title">Mouvements</h2>
+      <span class="fp-muted">Net filtré : <strong>{{ filteredNet() | fpMoney }}</strong></span>
+    </div>
+
+    <div class="filters">
+      <div class="fp-segmented" role="group" aria-label="Statut">
+        <button type="button" [class.active]="statusFilter() === 'ALL'" (click)="statusFilter.set('ALL')">Tous</button>
+        <button type="button" [class.active]="statusFilter() === 'REALIZED'" (click)="statusFilter.set('REALIZED')">Réalisés</button>
+        <button type="button" [class.active]="statusFilter() === 'EXPECTED'" (click)="statusFilter.set('EXPECTED')">Prévus</button>
+      </div>
+      <div class="fp-segmented" role="group" aria-label="Sens">
+        <button type="button" [class.active]="typeFilter() === 'ALL'" (click)="typeFilter.set('ALL')">Entrées et sorties</button>
+        <button type="button" [class.active]="typeFilter() === 'INFLOW'" (click)="typeFilter.set('INFLOW')">Entrées</button>
+        <button type="button" [class.active]="typeFilter() === 'OUTFLOW'" (click)="typeFilter.set('OUTFLOW')">Sorties</button>
+      </div>
+      <label class="date-filter">Du <input type="date" [value]="from()" (change)="from.set($any($event.target).value)" /></label>
+      <label class="date-filter">au <input type="date" [value]="to()" (change)="to.set($any($event.target).value)" /></label>
+      <button type="button" class="link-btn" (click)="resetFilters()">Réinitialiser</button>
+    </div>
+
+    @if (loading()) {
+      <div class="fp-state">Chargement…</div>
+    } @else if (movements().length === 0) {
+      <div class="fp-state">
+        <strong>Aucun mouvement pour cette entreprise.</strong>
+        <span>Ils arrivent automatiquement quand une facture est émise (MS2 → RabbitMQ), ou ajoutez-en un manuellement.</span>
+      </div>
+    } @else if (filtered().length === 0) {
+      <div class="fp-state">Aucun mouvement ne correspond aux filtres.</div>
+    } @else {
+      <div class="fp-table-wrap">
+        <table class="fp-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Sens</th>
+              <th scope="col">Statut</th>
+              <th scope="col">Origine</th>
+              <th scope="col" class="num">Montant</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of filtered(); track m.id) {
+              <tr>
+                <td>{{ m.date | date: 'dd/MM/yyyy' }}</td>
+                <td>
+                  <span class="dir" [class.in]="m.type === 'INFLOW'" [class.out]="m.type === 'OUTFLOW'">
+                    {{ m.type === 'INFLOW' ? '↓ Entrée' : '↑ Sortie' }}
+                  </span>
+                </td>
+                <td>
+                  @if (m.status === 'REALIZED') {
+                    <span class="fp-chip fp-chip--success">Réalisé</span>
+                  } @else if (m.date < today) {
+                    <span class="fp-chip fp-chip--warning">Prévu · en retard</span>
+                  } @else {
+                    <span class="fp-chip fp-chip--violet">Prévu</span>
+                  }
+                </td>
+                <td>
+                  @if (m.sourceType === 'INVOICE') {
+                    <span class="fp-chip fp-chip--pink" [title]="'Facture ' + m.sourceId">Facture</span>
+                  } @else {
+                    <span class="fp-chip fp-chip--neutral">Manuel</span>
+                  }
+                </td>
+                <td class="num amount" [class.pos]="m.type === 'INFLOW'" [class.neg]="m.type === 'OUTFLOW'">
+                  {{ signed(m) | fpMoney }}
+                </td>
+                <td class="num actions">
+                  @if (m.sourceType === 'MANUAL') {
+                    @if (m.status === 'EXPECTED') {
+                      <button type="button" class="link-btn" (click)="markRealized(m)">Réalisé</button>
+                    }
+                    <button type="button" class="link-btn" (click)="openForm(m)">Modifier</button>
+                    <button type="button" class="fp-icon-btn" aria-label="Supprimer" (click)="remove(m)">✕</button>
+                  } @else {
+                    <span class="fp-hint" title="Géré par les événements RabbitMQ de MS2">Automatique</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="fp-hint footer">{{ filtered().length }} sur {{ movements().length }} mouvements</div>
+    }
+  </section>
+}
+
+<!-- Formulaire mouvement manuel -->
+@if (formTarget(); as target) {
+  <button type="button" class="fp-overlay" aria-label="Fermer" (click)="formTarget.set(null)"></button>
+  <section class="fp-drawer" role="dialog" aria-modal="true" aria-labelledby="mv-form-title">
+    <header class="fp-drawer-head">
+      <h2 id="mv-form-title">{{ target === 'new' ? 'Nouveau mouvement' : 'Modifier le mouvement' }}</h2>
+      <button type="button" class="fp-icon-btn" aria-label="Fermer" (click)="formTarget.set(null)">✕</button>
+    </header>
+    <form class="fp-drawer-body" [formGroup]="form" (ngSubmit)="save()" id="mv-form" novalidate>
+      <div class="fp-field">
+        Sens
+        <div class="fp-segmented" role="group" aria-label="Sens">
+          <button type="button" [class.active]="form.controls.type.value === 'INFLOW'" (click)="form.controls.type.setValue('INFLOW')">Entrée</button>
+          <button type="button" [class.active]="form.controls.type.value === 'OUTFLOW'" (click)="form.controls.type.setValue('OUTFLOW')">Sortie</button>
+        </div>
+      </div>
+      <div class="fp-field">
+        Statut
+        <div class="fp-segmented" role="group" aria-label="Statut">
+          <button type="button" [class.active]="form.controls.status.value === 'EXPECTED'" (click)="form.controls.status.setValue('EXPECTED')">Prévu</button>
+          <button type="button" [class.active]="form.controls.status.value === 'REALIZED'" (click)="form.controls.status.setValue('REALIZED')">Réalisé</button>
+        </div>
+      </div>
+      <div class="fp-grid-2">
+        <label class="fp-field">
+          Montant (TND)
+          <input type="number" min="0.001" step="0.001" formControlName="amount"
+                 [class.is-invalid]="form.controls.amount.invalid && form.controls.amount.touched" />
+        </label>
+        <label class="fp-field">
+          Date
+          <input type="date" formControlName="date"
+                 [class.is-invalid]="form.controls.date.invalid && form.controls.date.touched" />
+        </label>
+      </div>
+      <p class="fp-info">
+        Exemples : salaires, loyer, crédit bancaire, apport en capital.
+        Les encaissements et paiements de factures sont créés automatiquement par MS2.
+      </p>
+      @if (formError()) {
+        <div class="fp-alert" role="alert">{{ formError() }}</div>
+      }
+    </form>
+    <footer class="fp-drawer-foot">
+      <button type="button" class="fp-btn fp-btn--secondary" (click)="formTarget.set(null)">Annuler</button>
+      <button type="submit" form="mv-form" class="fp-btn fp-btn--primary" [disabled]="saving()">
+        {{ saving() ? 'Enregistrement…' : target === 'new' ? 'Ajouter' : 'Enregistrer' }}
+      </button>
+    </footer>
+  </section>
+}

@@ -1,0 +1,18 @@
+{
+  "/entreprise/api/partners": {
+    "target": "http://localhost:8092",
+    "secure": false,
+    "changeOrigin": true,
+    "pathRewrite": { "^/entreprise": "" }
+  },
+  "/entreprise/api": {
+    "target": "http://localhost:8087",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/api": {
+    "target": "http://localhost:8087",
+    "secure": false,
+    "changeOrigin": true
+  }
+}

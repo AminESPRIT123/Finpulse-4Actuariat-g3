@@ -1,0 +1,235 @@
+<header class="fp-page-header">
+  <div class="fp-page-title">
+    <span class="fp-eyebrow">MS2 · Facturation</span>
+    <h1>Factures et règlements</h1>
+  </div>
+  <button type="button" class="fp-btn fp-btn--secondary" (click)="load()" [disabled]="loading()">
+    Actualiser
+  </button>
+  <button type="button" class="fp-btn fp-btn--primary" [disabled]="!context.companyId()" (click)="openCreate()">
+    + Nouvelle facture
+  </button>
+</header>
+
+@if (toast()) {
+  <div class="toast" role="status">{{ toast() }}</div>
+}
+
+<!-- Compteurs par statut (cliquables = filtre) -->
+<section class="counters" aria-label="Factures par statut">
+  @for (c of counters(); track c.status) {
+    <button
+      type="button"
+      class="counter"
+      [class.active]="statusFilter() === c.status"
+      [class.danger]="c.status === 'OVERDUE' && c.count > 0"
+      [attr.aria-pressed]="statusFilter() === c.status"
+      (click)="toggleStatus(c.status)"
+    >
+      <span class="counter-label">
+        <span class="dot" [style.background]="statusMeta[c.status].dot"></span>
+        {{ statusMeta[c.status].label }}
+      </span>
+      <strong class="counter-value">{{ c.count }}</strong>
+      <span class="counter-amount">
+        {{ c.amount | fpMoney }}{{ c.status === 'PAID' || c.status === 'DRAFT' ? '' : ' restants' }}
+      </span>
+    </button>
+  }
+</section>
+
+<section class="layout">
+  <!-- Liste -->
+  <div class="fp-card list-card">
+    <div class="toolbar">
+      <label class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" />
+        </svg>
+        <input
+          type="search"
+          placeholder="Référence ou partenaire"
+          aria-label="Rechercher une facture"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </label>
+
+      <div class="fp-segmented" role="group" aria-label="Type de facture">
+        <button type="button" [class.active]="typeFilter() === 'ALL'" (click)="typeFilter.set('ALL')">Toutes</button>
+        <button type="button" [class.active]="typeFilter() === 'CUSTOMER'" (click)="typeFilter.set('CUSTOMER')">Clients</button>
+        <button type="button" [class.active]="typeFilter() === 'SUPPLIER'" (click)="typeFilter.set('SUPPLIER')">Fournisseurs</button>
+      </div>
+
+      @if (statusFilterLabel(); as label) {
+        <button type="button" class="clear" (click)="statusFilter.set('ALL')">
+          Statut : {{ label }} ✕
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="state">Chargement des factures…</div>
+    } @else if (error()) {
+      <div class="state state--error" role="alert">
+        <strong>Les factures n’ont pas pu être chargées.</strong>
+        <span>{{ error() }}</span>
+        <button type="button" class="fp-btn fp-btn--secondary" (click)="load()">Réessayer</button>
+      </div>
+    } @else if (filtered().length === 0) {
+      <div class="state">
+        @if (companyInvoices().length === 0) {
+          <strong>Aucune facture pour le moment.</strong>
+          <button type="button" class="fp-btn fp-btn--primary" (click)="openCreate()">Créer la première facture</button>
+        } @else {
+          <span>Aucune facture ne correspond aux filtres.</span>
+        }
+      </div>
+    } @else {
+      <div class="fp-table-wrap">
+        <table class="fp-table">
+          <thead>
+            <tr>
+              <th scope="col">Référence</th>
+              <th scope="col">Partenaire</th>
+              <th scope="col">Type</th>
+              <th scope="col">Émise le</th>
+              <th scope="col">Échéance</th>
+              <th scope="col" class="num">TTC</th>
+              <th scope="col">Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (inv of filtered(); track inv.id) {
+              <tr [class.selected]="inv.id === selectedId()">
+                <td>
+                  <button type="button" class="row-link" (click)="select(inv)" [attr.aria-expanded]="inv.id === selectedId()">
+                    {{ inv.reference }}
+                  </button>
+                </td>
+                <td>{{ inv.partnerName }}</td>
+                <td>{{ typeLabel[inv.type] }}</td>
+                <td>{{ inv.issueDate | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ inv.dueDate | date: 'dd/MM/yyyy' }}</td>
+                <td class="num">{{ inv.totalAmount | fpMoney }}</td>
+                <td><span class="fp-chip" [class]="statusMeta[inv.status].chip">{{ statusMeta[inv.status].label }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="list-footer">{{ filtered().length }} sur {{ companyInvoices().length }} factures</div>
+    }
+  </div>
+
+  <!-- Détail -->
+  @if (selected(); as inv) {
+    <aside class="fp-card detail" aria-label="Détail de la facture">
+      <div class="detail-head">
+        <div class="detail-title">
+          <span class="fp-eyebrow">Détail de la facture</span>
+          <strong>{{ inv.reference }}</strong>
+          <span class="muted">{{ inv.partnerName }} · {{ typeLabel[inv.type] }} · échéance {{ inv.dueDate | date: 'dd/MM/yyyy' }}</span>
+        </div>
+        <span class="fp-chip" [class]="statusMeta[inv.status].chip">{{ statusMeta[inv.status].label }}</span>
+        <button type="button" class="close" aria-label="Fermer le détail" (click)="selectedId.set(null)">✕</button>
+      </div>
+
+      <table class="lines">
+        <thead>
+          <tr>
+            <th scope="col">Désignation</th>
+            <th scope="col" class="num">Qté</th>
+            <th scope="col" class="num">PU HT</th>
+            <th scope="col" class="num">TVA</th>
+            <th scope="col" class="num">TTC</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of inv.lines; track line.id) {
+            <tr>
+              <td>{{ line.description }}</td>
+              <td class="num">{{ line.quantity }}</td>
+              <td class="num">{{ line.unitPrice | fpMoney: '' }}</td>
+              <td class="num">{{ line.vatRate }} %</td>
+              <td class="num">{{ line.amountInclVat | fpMoney: '' }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colspan="4">Total TTC</th>
+            <td class="num total">{{ inv.totalAmount | fpMoney }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="progress-block">
+        <div class="progress-label">
+          <span class="muted">Réglé</span>
+          <strong>{{ inv.paidAmount | fpMoney: '' }} / {{ inv.totalAmount | fpMoney }}</strong>
+        </div>
+        <div class="progress" role="progressbar" [attr.aria-valuenow]="paidPercent(inv)" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" [style.width.%]="paidPercent(inv)"></div>
+        </div>
+        <span class="muted small">Reste à régler : {{ inv.remainingAmount | fpMoney }}</span>
+      </div>
+
+      <!-- Historique des règlements -->
+      @if (inv.payments.length) {
+        <div class="payments">
+          <span class="section-title">Règlements</span>
+          @for (p of inv.payments; track p.id) {
+            <div class="payment">
+              <span class="payment-icon" aria-hidden="true">✓</span>
+              <div class="payment-info">
+                <span class="payment-main">{{ methodLabel[p.method] }} · {{ p.amount | fpMoney }}</span>
+                <span class="muted small">
+                  {{ p.paymentDate | date: 'dd/MM/yyyy' }}{{ p.reference ? ' · ' + p.reference : '' }}
+                </span>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      @if (actionError()) {
+        <div class="alert" role="alert">{{ actionError() }}</div>
+      }
+
+      @if (paymentFormOpen()) {
+        <fp-payment-form [invoice]="inv" (saved)="onPaymentSaved($event)" (cancelled)="paymentFormOpen.set(false)" />
+      } @else {
+        <div class="detail-actions">
+          @switch (inv.status) {
+            @case ('DRAFT') {
+              <button type="button" class="fp-btn fp-btn--primary" [disabled]="busy()" (click)="issue(inv)">
+                Émettre la facture
+              </button>
+              <button type="button" class="fp-btn fp-btn--secondary" (click)="openEdit(inv)">Modifier</button>
+              <button type="button" class="fp-btn fp-btn--accent" (click)="remove(inv)">Supprimer</button>
+              <span class="muted small">Une fois émise, la facture n’est plus modifiable.</span>
+            }
+            @case ('PAID') {
+              <span class="fp-chip fp-chip--success">Facture soldée</span>
+            }
+            @default {
+              <button type="button" class="fp-btn fp-btn--success" (click)="openPayment()">
+                Enregistrer un règlement
+              </button>
+            }
+          }
+        </div>
+      }
+    </aside>
+  }
+</section>
+
+@if (formTarget(); as target) {
+  <fp-invoice-form
+    [invoice]="target === 'new' ? null : target"
+    [knownPartners]="knownPartners()"
+    (saved)="onSaved($event)"
+    (cancelled)="formTarget.set(null)"
+  />
+}

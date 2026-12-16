@@ -1,0 +1,186 @@
+<header class="fp-page-header">
+  <div class="fp-page-title">
+    <span class="fp-eyebrow">Tableau de bord · {{ today | date: 'EEEE d MMMM y' }}</span>
+    <h1>{{ greeting() }} {{ auth.user().fullName.split(' ')[0] }}</h1>
+  </div>
+  <button type="button" class="fp-btn fp-btn--secondary" [disabled]="!context.companyId()" (click)="refresh()">
+    Actualiser
+  </button>
+</header>
+
+@if (!context.companyId()) {
+  <div class="fp-card fp-state">
+    @if (context.loading()) {
+      <span>Chargement…</span>
+    } @else if (context.error()) {
+      <strong>MS1 ne répond pas.</strong>
+      <span>{{ context.error() }}</span>
+      <button type="button" class="fp-btn fp-btn--secondary" (click)="context.load()">Réessayer</button>
+    } @else {
+      <strong>Bienvenue sur FINPULSE.</strong>
+      <span>Commencez par créer votre entreprise.</span>
+      <a class="fp-btn fp-btn--primary" routerLink="/entreprise">Aller à Entreprise &amp; tiers</a>
+    }
+  </div>
+} @else {
+  <!-- KPIs -->
+  <div class="fp-kpi-grid fp-section">
+    <div class="fp-card fp-kpi fp-kpi--strong">
+      <span class="fp-kpi-label">Trésorerie actuelle</span>
+      <span class="fp-kpi-value">{{ movements().loading ? '…' : movements().error ? '—' : (balance() | fpMoney) }}</span>
+      <span class="fp-kpi-sub">{{ movements().error ? 'MS3 indisponible' : context.company()?.name }}</span>
+    </div>
+    <a class="fp-card fp-kpi kpi-link" routerLink="/facturation">
+      <span class="fp-kpi-label">À encaisser</span>
+      <span class="fp-kpi-value">{{ invoices().loading ? '…' : invoices().error ? '—' : (receivables().total | fpMoney) }}</span>
+      <span class="fp-kpi-sub">{{ receivables().count }} facture(s) client</span>
+    </a>
+    <a class="fp-card fp-kpi kpi-link" routerLink="/facturation">
+      <span class="fp-kpi-label">À payer</span>
+      <span class="fp-kpi-value">{{ invoices().loading ? '…' : invoices().error ? '—' : (payables().total | fpMoney) }}</span>
+      <span class="fp-kpi-sub">{{ payables().count }} facture(s) fournisseur</span>
+    </a>
+    <a class="fp-card fp-kpi kpi-link" routerLink="/risques" [class.danger]="alertCounts().HIGH > 0">
+      <span class="fp-kpi-label">Alertes actives</span>
+      <span class="fp-kpi-value">{{ alerts().loading ? '…' : alerts().error ? '—' : activeAlerts().length }}</span>
+      @if (alerts().error) {
+        <span class="fp-kpi-sub">MS4 indisponible</span>
+      } @else {
+        <span class="fp-kpi-sub sev-line" aria-label="Élevé, moyen, faible">
+          <i class="dot high"></i>{{ alertCounts().HIGH }}
+          <i class="dot medium"></i>{{ alertCounts().MEDIUM }}
+          <i class="dot low"></i>{{ alertCounts().LOW }}
+        </span>
+      }
+    </a>
+  </div>
+
+  <div class="grid">
+    <!-- Prévisions -->
+    <section class="fp-card forecast">
+      <div class="fp-card-head">
+        <h2 class="fp-card-title">Prévision de trésorerie · 90 jours</h2>
+        <a class="more" routerLink="/tresorerie">Détails →</a>
+      </div>
+      @if (movements().error) {
+        <div class="fp-alert">MS3 : {{ movements().error }}</div>
+      } @else if (movements().loading) {
+        <div class="fp-state">Chargement…</div>
+      } @else {
+        <div class="horizons">
+          @for (h of horizons(); track h.days) {
+            <div class="horizon" [class.low]="threshold() !== null && h.value < threshold()!">
+              <span>J+{{ h.days }}</span>
+              <strong>{{ h.value | fpMoney }}</strong>
+            </div>
+          }
+        </div>
+        <fp-forecast-chart [points]="series()" [threshold]="threshold()" />
+        @if (tensionDay() !== null) {
+          <div class="tension" role="alert">
+            Le solde passe sous le seuil minimal dans <strong>{{ tensionDay() }} jour(s)</strong>.
+            <a routerLink="/tresorerie">Voir les mouvements</a>
+          </div>
+        }
+      }
+    </section>
+
+    <!-- Alertes -->
+    <section class="fp-card side">
+      <div class="fp-card-head">
+        <h2 class="fp-card-title">Risques à traiter</h2>
+        <a class="more" routerLink="/risques">Tout voir →</a>
+      </div>
+      @if (alerts().error) {
+        <div class="fp-alert">MS4 : {{ alerts().error }}</div>
+      } @else if (alerts().loading) {
+        <div class="fp-state">Chargement…</div>
+      } @else if (activeAlerts().length === 0) {
+        <div class="fp-state ok"><strong>Aucun risque actif</strong><span>Tout est sous contrôle.</span></div>
+      } @else {
+        <ul class="mini-list" role="list">
+          @for (a of activeAlerts().slice(0, 4); track a.id) {
+            <li>
+              <span class="bar" [class]="'sev-' + a.severity.toLowerCase()"></span>
+              <div>
+                <strong>{{ typeLabel[a.type] }}</strong>
+                <span class="fp-hint clamp">{{ a.message }}</span>
+              </div>
+              <span class="fp-chip" [class]="severityMeta[a.severity].chip">{{ severityMeta[a.severity].label }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Échéances -->
+    <section class="fp-card wide">
+      <div class="fp-card-head">
+        <h2 class="fp-card-title">Échéances</h2>
+        <a class="more" routerLink="/facturation">Factures →</a>
+      </div>
+      @if (invoices().error) {
+        <div class="fp-alert">MS2 : {{ invoices().error }}</div>
+      } @else if (invoices().loading) {
+        <div class="fp-state">Chargement…</div>
+      } @else if (overdue().length === 0 && upcoming().length === 0) {
+        <div class="fp-state">Aucune facture en attente de règlement.</div>
+      } @else {
+        <div class="fp-table-wrap">
+          <table class="fp-table">
+            <thead>
+              <tr>
+                <th scope="col">Facture</th>
+                <th scope="col">Partenaire</th>
+                <th scope="col">Échéance</th>
+                <th scope="col" class="num">Reste dû</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of overdue().slice(0, 5); track i.id) {
+                <tr class="late">
+                  <td><strong>{{ i.reference }}</strong> <span class="fp-chip fp-chip--danger">{{ daysLate(i.dueDate) }} j de retard</span></td>
+                  <td>{{ i.partnerName }} · {{ i.type === 'CUSTOMER' ? 'client' : 'fournisseur' }}</td>
+                  <td>{{ i.dueDate | date: 'dd/MM/yyyy' }}</td>
+                  <td class="num">{{ i.remainingAmount | fpMoney }}</td>
+                </tr>
+              }
+              @for (i of upcoming(); track i.id) {
+                <tr>
+                  <td><strong>{{ i.reference }}</strong> <span class="fp-chip" [class]="invoiceStatus[i.status].chip">{{ invoiceStatus[i.status].label }}</span></td>
+                  <td>{{ i.partnerName }} · {{ i.type === 'CUSTOMER' ? 'client' : 'fournisseur' }}</td>
+                  <td>{{ i.dueDate | date: 'dd/MM/yyyy' }}</td>
+                  <td class="num">{{ i.remainingAmount | fpMoney }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- Notifications -->
+    <section class="fp-card side">
+      <div class="fp-card-head">
+        <h2 class="fp-card-title">Dernières notifications</h2>
+        <a class="more" routerLink="/notifications">Tout voir →</a>
+      </div>
+      @if (notifications().error) {
+        <div class="fp-alert">MS5 : {{ notifications().error }}</div>
+      } @else if (notifications().loading) {
+        <div class="fp-state">Chargement…</div>
+      } @else if (latestNotifications().length === 0) {
+        <div class="fp-state">Aucune notification.</div>
+      } @else {
+        <ul class="notif-list" role="list">
+          @for (n of latestNotifications(); track n.id) {
+            <li [class.unread]="!n.read">
+              <strong>{{ n.title }}</strong>
+              <span class="fp-hint">{{ n.createdAt | date: 'dd/MM HH:mm' }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+}

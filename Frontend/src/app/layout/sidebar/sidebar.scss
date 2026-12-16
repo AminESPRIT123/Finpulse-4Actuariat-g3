@@ -1,0 +1,168 @@
+:host {
+  display: contents;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 260px;
+  flex: none;
+  padding: 28px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  background: var(--fp-night);
+  color: #fff;
+  overflow-y: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  color: #fff;
+  text-decoration: none;
+
+  &:hover {
+    color: #fff;
+  }
+}
+
+.brand-logo {
+  flex: none;
+  object-fit: contain;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand-name {
+  font-family: var(--fp-font-display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+
+.brand-slogan {
+  font-size: 11px;
+  color: #c9bceb;
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #b3a4de;
+  padding: 0 12px 8px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--fp-radius-sm);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: #d6ccf2;
+  transition: background 0.15s;
+
+  &:hover {
+    background: var(--fp-night-2);
+    color: #fff;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--fp-pink-400);
+    outline-offset: 1px;
+  }
+
+  &.active {
+    background: var(--fp-violet-900);
+    color: #fff;
+    font-weight: 600;
+
+    .nav-tag {
+      background: #f9a8d4;
+      color: var(--fp-night);
+    }
+  }
+}
+
+.nav-label {
+  flex: 1;
+}
+
+.nav-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 99px;
+  color: #d6ccf2;
+  background: #3a1e75;
+}
+
+.user {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 12px;
+  border-radius: var(--fp-radius);
+  background: var(--fp-night-2);
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--fp-pink-600);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.user-name {
+  font-weight: 600;
+}
+
+.user-role {
+  font-size: 11px;
+  color: #c9bceb;
+}
+
+/* Mobile : la barre devient un panneau coulissant */
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+
+    &.open {
+      transform: none;
+    }
+  }
+}

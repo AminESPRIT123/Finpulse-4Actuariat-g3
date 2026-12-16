@@ -1,0 +1,130 @@
+<header class="fp-page-header">
+  <div class="fp-page-title">
+    <span class="fp-eyebrow">MS5 · Notifications</span>
+    <h1>Notifications</h1>
+  </div>
+  <div class="head-actions">
+    <button type="button" class="fp-btn fp-btn--secondary" [disabled]="unread() === 0" (click)="markAllRead()">
+      Tout marquer comme lu
+    </button>
+    @if (auth.isAdmin()) {
+      <button type="button" class="fp-btn fp-btn--primary" [disabled]="!context.companyId()" (click)="openCreate()">
+        + Notification de test
+      </button>
+    }
+  </div>
+</header>
+
+@if (toast()) {
+  <div class="fp-toast" role="status">{{ toast() }}</div>
+}
+
+@if (!context.companyId()) {
+  <div class="fp-card fp-state">
+    <strong>Aucune entreprise sélectionnée.</strong>
+    <span>Choisissez une entreprise dans la barre du haut.</span>
+  </div>
+} @else if (error()) {
+  <div class="fp-card fp-state error" role="alert">
+    <strong>MS5 ne répond pas.</strong>
+    <span>{{ error() }}</span>
+    <button type="button" class="fp-btn fp-btn--secondary" (click)="reload()">Réessayer</button>
+  </div>
+} @else {
+  <section class="fp-card feed">
+    <div class="fp-card-head">
+      <div class="fp-segmented" role="group" aria-label="Filtre">
+        <button type="button" [class.active]="filter() === 'ALL'" (click)="filter.set('ALL')">Toutes ({{ items().length }})</button>
+        <button type="button" [class.active]="filter() === 'UNREAD'" (click)="filter.set('UNREAD')">Non lues ({{ unread() }})</button>
+      </div>
+    </div>
+
+    @if (actionError()) {
+      <div class="fp-alert" role="alert">{{ actionError() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="fp-state">Chargement…</div>
+    } @else if (filtered().length === 0) {
+      <div class="fp-state">
+        <strong>{{ filter() === 'UNREAD' ? 'Tout est lu.' : 'Aucune notification.' }}</strong>
+        <span>MS5 en crée quand MS4 détecte un risque.</span>
+      </div>
+    } @else {
+      @for (g of groups(); track g.day) {
+        <h2 class="day">{{ g.day | date: 'EEEE d MMMM y' }}</h2>
+        <ul class="items" role="list">
+          @for (n of g.items; track n.id) {
+            <li class="item" [class.unread]="!n.read">
+              <span class="sev" [class]="'sev-' + n.severity.toLowerCase()" aria-hidden="true"></span>
+              <div class="body">
+                <div class="top">
+                  <strong>{{ n.title }}</strong>
+                  <span class="fp-chip" [class]="severityMeta[n.severity].chip">{{ severityMeta[n.severity].label }}</span>
+                  @if (!n.read) {
+                    <span class="new">Nouveau</span>
+                  }
+                </div>
+                <p>{{ n.message }}</p>
+                <div class="meta">
+                  <span>{{ n.createdAt | date: 'HH:mm' }}</span>
+                  @if (n.alertId) {
+                    · <a routerLink="/risques">Voir l’alerte #{{ n.alertId }}</a>
+                  }
+                  @if (n.read && n.readAt) {
+                    · lue à {{ n.readAt | date: 'HH:mm' }}
+                  }
+                </div>
+              </div>
+              <div class="item-actions">
+                <button type="button" class="link-btn" (click)="toggleRead(n)">
+                  {{ n.read ? 'Marquer non lue' : 'Marquer lue' }}
+                </button>
+                @if (auth.isAdmin()) {
+                  <button type="button" class="fp-icon-btn" [attr.aria-label]="'Supprimer ' + n.title" (click)="remove(n)">✕</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+}
+
+@if (createOpen()) {
+  <button type="button" class="fp-overlay" aria-label="Fermer" (click)="createOpen.set(false)"></button>
+  <section class="fp-drawer" role="dialog" aria-modal="true" aria-labelledby="notif-form-title">
+    <header class="fp-drawer-head">
+      <h2 id="notif-form-title">Notification de test</h2>
+      <button type="button" class="fp-icon-btn" aria-label="Fermer" (click)="createOpen.set(false)">✕</button>
+    </header>
+    <form class="fp-drawer-body" [formGroup]="createForm" (ngSubmit)="create()" id="notif-form" novalidate>
+      <p class="fp-info">En temps normal, MS5 crée les notifications à partir des alertes de MS4. Ce formulaire sert à tester l’API.</p>
+      <label class="fp-field">
+        Titre
+        <input formControlName="title" [class.is-invalid]="createForm.controls.title.invalid && createForm.controls.title.touched" />
+      </label>
+      <label class="fp-field">
+        Message
+        <textarea rows="4" formControlName="message"
+                  [class.is-invalid]="createForm.controls.message.invalid && createForm.controls.message.touched"></textarea>
+      </label>
+      <div class="fp-field">
+        Gravité
+        <div class="fp-segmented" role="group" aria-label="Gravité">
+          <button type="button" [class.active]="createForm.controls.severity.value === 'LOW'" (click)="createForm.controls.severity.setValue('LOW')">Info</button>
+          <button type="button" [class.active]="createForm.controls.severity.value === 'MEDIUM'" (click)="createForm.controls.severity.setValue('MEDIUM')">Moyen</button>
+          <button type="button" [class.active]="createForm.controls.severity.value === 'HIGH'" (click)="createForm.controls.severity.setValue('HIGH')">Élevé</button>
+        </div>
+      </div>
+      @if (createError()) {
+        <div class="fp-alert" role="alert">{{ createError() }}</div>
+      }
+    </form>
+    <footer class="fp-drawer-foot">
+      <button type="button" class="fp-btn fp-btn--secondary" (click)="createOpen.set(false)">Annuler</button>
+      <button type="submit" form="notif-form" class="fp-btn fp-btn--primary" [disabled]="saving()">Envoyer</button>
+    </footer>
+  </section>
+}
