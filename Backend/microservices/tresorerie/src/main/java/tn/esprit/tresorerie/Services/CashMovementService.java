@@ -9,7 +9,10 @@ import tn.esprit.tresorerie.client.CompanyClient;
 import tn.esprit.tresorerie.dto.CashMovementRequest;
 import tn.esprit.tresorerie.dto.CashMovementResponse;
 import tn.esprit.tresorerie.dto.CompanyResponse;
+import tn.esprit.tresorerie.dto.event.InvoiceCreatedEvent;
 import tn.esprit.tresorerie.entity.CashMovement;
+import tn.esprit.tresorerie.entity.MovementStatus;
+import tn.esprit.tresorerie.entity.MovementType;
 import tn.esprit.tresorerie.entity.SourceType;
 import tn.esprit.tresorerie.exception.BusinessException;
 import tn.esprit.tresorerie.exception.ResourceNotFoundException;
@@ -33,6 +36,30 @@ public class CashMovementService {
         apply(movement, req);
         movement.setSourceType(SourceType.MANUAL);
         return toResponse(repository.save(movement));
+    }
+
+    @Transactional
+    public void createFromInvoice(InvoiceCreatedEvent event) {
+        if (repository.existsBySourceId(event.invoiceId())) {
+            return;
+        }
+
+        MovementType movementType = switch (event.invoiceType()) {
+            case "CUSTOMER" -> MovementType.INFLOW;
+            case "SUPPLIER" -> MovementType.OUTFLOW;
+            default -> throw new IllegalArgumentException(
+                    "Type de facture inconnu : " + event.invoiceType());
+        };
+
+        CashMovement movement = new CashMovement();
+        movement.setCompanyId(event.companyId());
+        movement.setType(movementType);
+        movement.setAmount(event.amount());
+        movement.setDate(event.dueDate());
+        movement.setStatus(MovementStatus.EXPECTED);
+        movement.setSourceType(SourceType.INVOICE);
+        movement.setSourceId(event.invoiceId());
+        repository.save(movement);
     }
 
     // READ : un mouvement

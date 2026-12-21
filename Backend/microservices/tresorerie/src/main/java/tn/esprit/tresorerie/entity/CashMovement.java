@@ -43,5 +43,6 @@ public class CashMovement {
     private SourceType sourceType;
 
     // invoiceId si sourceType = INVOICE, sinon null
+    @Column(unique = true)
     private UUID sourceId;
 }
