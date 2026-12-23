@@ -1,6 +1,7 @@
 package tn.esprit.tresorerie.Services;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import feign.FeignException;
@@ -10,6 +11,7 @@ import tn.esprit.tresorerie.dto.CashMovementRequest;
 import tn.esprit.tresorerie.dto.CashMovementResponse;
 import tn.esprit.tresorerie.dto.CompanyResponse;
 import tn.esprit.tresorerie.dto.event.InvoiceCreatedEvent;
+import tn.esprit.tresorerie.dto.event.TreasuryForecastUpdatedEvent;
 import tn.esprit.tresorerie.entity.CashMovement;
 import tn.esprit.tresorerie.entity.MovementStatus;
 import tn.esprit.tresorerie.entity.MovementType;
@@ -27,6 +29,7 @@ public class CashMovementService {
 
     private final CashMovementRepository repository;
     private final CompanyClient companyClient;
+    private final ApplicationEventPublisher eventPublisher;
 
     // CREATE : toujours MANUAL (US6 : saisie manuelle)
     @Transactional
@@ -35,7 +38,9 @@ public class CashMovementService {
         CashMovement movement = new CashMovement();
         apply(movement, req);
         movement.setSourceType(SourceType.MANUAL);
-        return toResponse(repository.save(movement));
+        CashMovement saved = repository.save(movement);
+        publishForecastUpdated(saved.getCompanyId());
+        return toResponse(saved);
     }
 
     @Transactional
@@ -60,6 +65,7 @@ public class CashMovementService {
         movement.setSourceType(SourceType.INVOICE);
         movement.setSourceId(event.invoiceId());
         repository.save(movement);
+        publishForecastUpdated(movement.getCompanyId());
     }
 
     // READ : un mouvement
@@ -93,7 +99,9 @@ public class CashMovementService {
         checkManual(movement);
         getCompany(req.companyId());
         apply(movement, req);
-        return toResponse(repository.save(movement));
+        CashMovement saved = repository.save(movement);
+        publishForecastUpdated(saved.getCompanyId());
+        return toResponse(saved);
     }
 
     // DELETE : uniquement les mouvements manuels
@@ -101,7 +109,9 @@ public class CashMovementService {
     public void delete(UUID id) {
         CashMovement movement = find(id);
         checkManual(movement);
+        UUID companyId = movement.getCompanyId();
         repository.delete(movement);
+        publishForecastUpdated(companyId);
     }
 
     // ---------- Méthodes privées ----------
@@ -125,6 +135,10 @@ public class CashMovementService {
         movement.setAmount(req.amount());
         movement.setDate(req.date());
         movement.setStatus(req.status());
+    }
+
+    private void publishForecastUpdated(UUID companyId) {
+        eventPublisher.publishEvent(TreasuryForecastUpdatedEvent.forCompany(companyId));
     }
 
     private CashMovementResponse toResponse(CashMovement m) {
