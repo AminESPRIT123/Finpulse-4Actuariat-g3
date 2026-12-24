@@ -8,7 +8,8 @@ import tn.esprit.risques.dto.Facture;
 import java.util.List;
 import java.util.UUID;
 
-@FeignClient(name = "facturation", contextId = "invoiceClient")
+@FeignClient(name = "facturation", contextId = "invoiceClient",
+        fallbackFactory = InvoiceClientFallback.class)
 public interface InvoiceClient {
 
     @GetMapping("/api/invoices/overdue")

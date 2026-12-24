@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.UUID;
 
-@FeignClient(name = "entreprise")
+@FeignClient(name = "entreprise", contextId = "entrepriseClient")
 public interface EntrepriseClient {
 
     @GetMapping("/api/companies/{id}")

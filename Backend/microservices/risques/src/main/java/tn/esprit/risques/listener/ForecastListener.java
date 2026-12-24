@@ -6,7 +6,7 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import tn.esprit.risques.config.RabbitMQConfig;
 import tn.esprit.risques.dto.event.TreasuryForecastUpdatedEvent;
-import tn.esprit.risques.service.RiskService;
+import tn.esprit.risques.Services.RiskService;
 
 @Component
 public class ForecastListener {

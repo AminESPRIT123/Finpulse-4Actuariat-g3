@@ -7,7 +7,8 @@ import tn.esprit.risques.dto.CompanySettings;
 
 import java.util.UUID;
 
-@FeignClient(name = "entreprise", contextId = "settingsClient")
+@FeignClient(name = "entreprise", contextId = "settingsClient",
+        fallbackFactory = SettingsClientFallback.class)
 public interface SettingsClient {
 
     @GetMapping("/api/companies/{id}/settings")

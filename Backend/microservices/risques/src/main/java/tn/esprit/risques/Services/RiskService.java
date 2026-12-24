@@ -1,7 +1,8 @@
-package tn.esprit.risques.service;
+package tn.esprit.risques.Services;
 
 import feign.FeignException;
 import org.slf4j.Logger;
+import tn.esprit.risques.exception.ServiceUnavailableException;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,7 +69,7 @@ public class RiskService {
         CompanySettings settings = null;
         try {
             settings = settingsClient.getSettings(event.companyId());
-        } catch (FeignException e) {
+        } catch (FeignException | ServiceUnavailableException e) {
             log.warn("Seuils indisponibles pour l'entreprise {} : {}", event.companyId(), e.getMessage());
         }
 
@@ -76,7 +77,7 @@ public class RiskService {
         List<Facture> overdue = null;
         try {
             overdue = invoiceClient.findOverdue(event.companyId());
-        } catch (FeignException e) {
+        } catch (FeignException | ServiceUnavailableException e) {
             log.warn("Factures échues indisponibles pour l'entreprise {} : {}", event.companyId(), e.getMessage());
         }
 
