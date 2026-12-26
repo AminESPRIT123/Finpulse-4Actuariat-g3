@@ -48,14 +48,8 @@ public class InvoiceService {
         invoice.setReference("FAC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         InvoiceMapper.updateEntity(invoice, request, partner.name());
 
-        // 3. Sauvegarde en MySQL
-        Invoice savedInvoice = repository.save(invoice);
-
-        // 4. Publication asynchrone dans RabbitMQ (consommée par MS3 Trésorerie)
-        invoiceProducer.envoyerFactureCreee(InvoiceCreatedEvent.from(savedInvoice));
-
-        // 5. Réponse REST habituelle
-        return InvoiceMapper.toResponse(savedInvoice);
+        // 3. Sauvegarde en MySQL (brouillon : rien n'est publié avant l'émission, voir issue())
+        return InvoiceMapper.toResponse(repository.save(invoice));
     }
 
     // READ (toutes)
@@ -91,14 +85,20 @@ public class InvoiceService {
         repository.delete(invoice);
     }
 
-    // ÉMISSION : brouillon -> PENDING (la facture n'est plus modifiable et peut être réglée)
+    // ÉMISSION : brouillon -> PENDING (la facture n'est plus modifiable et peut être réglée).
+    // C'est ici que MS3 est prévenu : un brouillon peut encore être modifié ou supprimé.
     public InvoiceResponse issue(UUID id) {
         Invoice invoice = get(id);
         if (!invoice.isDraft()) {
             throw new BusinessException("Facture " + invoice.getReference() + " déjà émise");
         }
         invoice.issue();
-        return InvoiceMapper.toResponse(repository.saveAndFlush(invoice));
+        Invoice saved = repository.saveAndFlush(invoice);
+
+        // Publication asynchrone dans RabbitMQ (consommée par MS3 Trésorerie)
+        invoiceProducer.envoyerFactureCreee(InvoiceCreatedEvent.from(saved));
+
+        return InvoiceMapper.toResponse(saved);
     }
 
     // RÈGLEMENT : met à jour le montant payé et le statut, puis publie PaymentRecorded (MS3)

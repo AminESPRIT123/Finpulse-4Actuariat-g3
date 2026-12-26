@@ -11,6 +11,7 @@ import tn.esprit.tresorerie.dto.CashMovementRequest;
 import tn.esprit.tresorerie.dto.CashMovementResponse;
 import tn.esprit.tresorerie.dto.CompanyResponse;
 import tn.esprit.tresorerie.dto.event.InvoiceCreatedEvent;
+import tn.esprit.tresorerie.dto.event.PaymentRecordedEvent;
 import tn.esprit.tresorerie.dto.event.TreasuryForecastUpdatedEvent;
 import tn.esprit.tresorerie.entity.CashMovement;
 import tn.esprit.tresorerie.entity.MovementStatus;
@@ -50,23 +51,52 @@ public class CashMovementService {
             return;
         }
 
-        MovementType movementType = switch (event.invoiceType()) {
-            case "CUSTOMER" -> MovementType.INFLOW;
-            case "SUPPLIER" -> MovementType.OUTFLOW;
-            default -> throw new IllegalArgumentException(
-                    "Type de facture inconnu : " + event.invoiceType());
-        };
-
-        CashMovement movement = new CashMovement();
-        movement.setCompanyId(event.companyId());
-        movement.setType(movementType);
+        CashMovement movement = invoiceMovement(
+                event.companyId(), event.invoiceType(), event.invoiceId());
         movement.setAmount(event.amount());
         movement.setDate(event.dueDate());
         movement.setStatus(MovementStatus.EXPECTED);
-        movement.setSourceType(SourceType.INVOICE);
-        movement.setSourceId(event.invoiceId());
         repository.save(movement);
         publishForecastUpdated(movement.getCompanyId());
+    }
+
+    /**
+     * Règlement d'une facture (PaymentRecorded, MS2).
+     * - Partiel : un mouvement réalisé du montant réglé + le mouvement prévu ramené au reste à payer.
+     * - Solde : le mouvement prévu devient réalisé. Il n'est pas supprimé, pour qu'un InvoiceCreated
+     *   reçu en double ou en retard ne recrée pas de mouvement prévu.
+     * Si le règlement arrive avant la facture (queues indépendantes), le mouvement est créé ici.
+     */
+    @Transactional
+    public void applyPayment(PaymentRecordedEvent event) {
+        CashMovement invoiceMovement = repository.findBySourceId(event.invoiceId())
+                .orElseGet(() -> invoiceMovement(
+                        event.companyId(), event.invoiceType(), event.invoiceId()));
+
+        // Message déjà traité (RabbitMQ peut livrer deux fois le même message)
+        if (invoiceMovement.getStatus() == MovementStatus.REALIZED
+                || repository.existsBySourceId(event.eventId())) {
+            return;
+        }
+
+        if (event.remainingAmount().signum() > 0) {
+            CashMovement payment = invoiceMovement(
+                    event.companyId(), event.invoiceType(), event.eventId());
+            payment.setAmount(event.amount());
+            payment.setDate(event.paymentDate());
+            payment.setStatus(MovementStatus.REALIZED);
+            repository.save(payment);
+
+            invoiceMovement.setAmount(event.remainingAmount());
+            invoiceMovement.setDate(event.dueDate());
+            invoiceMovement.setStatus(MovementStatus.EXPECTED);
+        } else {
+            invoiceMovement.setAmount(event.amount());
+            invoiceMovement.setDate(event.paymentDate());
+            invoiceMovement.setStatus(MovementStatus.REALIZED);
+        }
+        repository.save(invoiceMovement);
+        publishForecastUpdated(event.companyId());
     }
 
     // READ : un mouvement
@@ -116,6 +146,19 @@ public class CashMovementService {
     }
 
     // ---------- Méthodes privées ----------
+
+    private CashMovement invoiceMovement(UUID companyId, String invoiceType, UUID sourceId) {
+        CashMovement movement = new CashMovement();
+        movement.setCompanyId(companyId);
+        movement.setType(switch (invoiceType) {
+            case "CUSTOMER" -> MovementType.INFLOW;
+            case "SUPPLIER" -> MovementType.OUTFLOW;
+            default -> throw new IllegalArgumentException("Type de facture inconnu : " + invoiceType);
+        });
+        movement.setSourceType(SourceType.INVOICE);
+        movement.setSourceId(sourceId);
+        return movement;
+    }
 
     private CashMovement find(UUID id) {
         return repository.findById(id)
