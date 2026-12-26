@@ -200,4 +200,39 @@ public class RiskAlertService {
             alert.setResolvedAt(null);
         }
     }
+
+    public List<RiskAlert> list(UUID companyId, RiskStatus status) {
+        if (companyId != null && status != null) return repository.findByCompanyIdAndStatus(companyId, status);
+        if (companyId != null) return repository.findByCompanyId(companyId);
+        if (status != null) return repository.findByStatus(status);
+        return repository.findAll();
+    }
+
+    public RiskAlert get(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Alerte introuvable : " + id));
+    }
+
+    @Transactional
+    public RiskAlert takeCharge(Long id, String user) {
+        RiskAlert a = get(id);
+        if (a.getStatus() != RiskStatus.OPEN)
+            throw new BusinessException("Alerte déjà prise en charge ou résolue");
+        a.setStatus(RiskStatus.IN_PROGRESS);
+        return repository.save(a);
+    }
+
+    @Transactional
+    public RiskAlert resolve(Long id, String comment, String user) {
+        if (comment == null || comment.isBlank())
+            throw new BadRequestException("Le commentaire de résolution est obligatoire");
+        RiskAlert a = get(id);
+        if (a.getStatus() == RiskStatus.RESOLVED)
+            throw new BusinessException("Alerte déjà résolue");
+        a.setStatus(RiskStatus.RESOLVED);
+        a.setResolutionComment(comment);
+        a.setResolvedBy(user);
+        a.setResolvedAt(LocalDateTime.now());
+        return repository.save(a);
+    }
 }

@@ -12,4 +12,6 @@ public interface CashMovementRepository extends JpaRepository<CashMovement, UUID
     List<CashMovement> findByCompanyId(UUID companyId);
 
     List<CashMovement> findByCompanyIdAndDateBetween(UUID companyId, LocalDate from, LocalDate to);
+
+    boolean existsBySourceId(UUID sourceId);
 }

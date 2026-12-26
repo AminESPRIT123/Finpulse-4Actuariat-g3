@@ -7,7 +7,7 @@ import tn.esprit.risques.dto.Facture;
 
 import java.util.UUID;
 
-@FeignClient(name = "facturation")
+@FeignClient(name = "facturation", contextId = "facturationClient")
 public interface FacturationClient {
 
     @GetMapping("/api/invoices/{id}")
