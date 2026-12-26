@@ -9,11 +9,16 @@ import tn.esprit.risques.entity.RiskStatus;
 import tn.esprit.risques.entity.RiskType;
 
 import java.util.Map;
+import java.util.UUID;
 
 public class RiskAlertRequest {
 
     @NotNull
-    private Long companyId;
+    private UUID companyId;
+
+
+    // Facture liée (optionnelle) : vérifiée via OpenFeign dans le service
+    private UUID factureId;
 
     @NotNull
     private RiskType type;
@@ -33,12 +38,16 @@ public class RiskAlertRequest {
 
     private String resolvedBy;
 
-    public Long getCompanyId() {
-        return companyId;
+
+
+
+
+    public UUID getFactureId() {
+        return factureId;
     }
 
-    public void setCompanyId(Long companyId) {
-        this.companyId = companyId;
+    public void setFactureId(UUID factureId) {
+        this.factureId = factureId;
     }
 
     public RiskType getType() {
@@ -92,6 +101,8 @@ public class RiskAlertRequest {
     public String getResolvedBy() {
         return resolvedBy;
     }
+    public UUID getCompanyId() { return companyId; }
+
 
     public void setResolvedBy(String resolvedBy) {
         this.resolvedBy = resolvedBy;

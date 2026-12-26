@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.facturation.dto.InvoiceRequest;
 import tn.esprit.facturation.dto.InvoiceResponse;
+import tn.esprit.facturation.dto.PaymentRequest;
 import tn.esprit.facturation.service.InvoiceService;
 
 import java.util.List;
@@ -39,6 +40,13 @@ public class InvoiceController {
                 .body(service.findAll());
     }
 
+    // S4 : appelé par MS4 Risques (OpenFeign) -> factures échues et créances par client
+    // (déclaré avant /{id} : Spring privilégie de toute façon le chemin littéral "overdue")
+    @GetMapping("/overdue")
+    public List<InvoiceResponse> findOverdue(@RequestParam UUID companyId) {
+        return service.findOverdue(companyId);
+    }
+
     @GetMapping("/{id}")
     public InvoiceResponse findById(@PathVariable UUID id) {
         return service.findById(id);
@@ -47,6 +55,19 @@ public class InvoiceController {
     @PutMapping("/{id}")
     public InvoiceResponse update(@PathVariable UUID id, @Valid @RequestBody InvoiceRequest request) {
         return service.update(id, request);
+    }
+
+    // Émission : DRAFT -> PENDING (409 si déjà émise)
+    @PostMapping("/{id}/issue")
+    public InvoiceResponse issue(@PathVariable UUID id) {
+        return service.issue(id);
+    }
+
+    // Règlement : met à jour la facture et publie PaymentRecorded vers MS3 (RabbitMQ)
+    @PostMapping("/{id}/payments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public InvoiceResponse recordPayment(@PathVariable UUID id, @Valid @RequestBody PaymentRequest request) {
+        return service.recordPayment(id, request);
     }
 
     @DeleteMapping("/{id}")

@@ -9,6 +9,7 @@ import tn.esprit.entreprise.entity.Company;
 import tn.esprit.entreprise.repository.CompanyRepository;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class CompanyService {
@@ -23,7 +24,7 @@ public class CompanyService {
         return repository.findAll();
     }
 
-    public Company findById(Long id) {
+    public Company findById(UUID id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Entreprise introuvable"));
@@ -34,13 +35,13 @@ public class CompanyService {
                 request.name(), request.taxId(), request.initialBalance()));
     }
 
-    public Company update(Long id, CompanyRequest request) {
+    public Company update(UUID id, CompanyRequest request) {
         Company company = findById(id);
         company.update(request.name(), request.taxId(), request.initialBalance());
         return save(company);
     }
 
-    public void delete(Long id) {
+    public void delete(UUID id) {
         repository.delete(findById(id));
     }
 

@@ -52,7 +52,24 @@ public class Invoice {
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<InvoiceLine> lines = new ArrayList<>();
 
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("paymentDate ASC")
+    private List<Payment> payments = new ArrayList<>();
+
     // ---------- Méthodes métier ----------
+
+    /** Émission : le brouillon devient une facture à régler (plus modifiable) */
+    public void issue() {
+        status = InvoiceStatus.PENDING;
+    }
+
+    /** Ajoute un règlement, met à jour le montant payé et le statut (PARTIALLY_PAID ou PAID) */
+    public void addPayment(Payment payment) {
+        payment.setInvoice(this);
+        payments.add(payment);
+        paidAmount = paidAmount.add(payment.getAmount());
+        status = remainingAmount().signum() <= 0 ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID;
+    }
 
     /** Remplace les lignes et recalcule le total TTC (totalAmount = somme des lignes) */
     public void replaceLines(List<InvoiceLine> newLines) {
@@ -90,4 +107,5 @@ public class Invoice {
     public BigDecimal getPaidAmount() { return paidAmount; }
     public InvoiceStatus getStatus() { return status; }
     public List<InvoiceLine> getLines() { return lines; }
+    public List<Payment> getPayments() { return payments; }
 }

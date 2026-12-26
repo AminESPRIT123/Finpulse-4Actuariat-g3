@@ -1,0 +1,146 @@
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 36px 0;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.menu-btn {
+  flex: none;
+  display: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--fp-radius);
+  border: 1px solid var(--fp-border);
+  background: #fff;
+  color: var(--fp-violet-900);
+  cursor: pointer;
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 6px 0 12px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--fp-border);
+  border-radius: var(--fp-radius);
+  background: #fff;
+  color: var(--fp-violet-900);
+
+  select {
+    min-width: 0;
+    max-width: 260px;
+    height: 40px;
+    border: 0;
+    outline: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--fp-ink);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  &:focus-within {
+    border-color: var(--fp-violet-600);
+  }
+}
+
+.picker--role select {
+  font-size: 13px;
+}
+
+.dev-badge {
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.company-fixed {
+  font-weight: 600;
+}
+
+.bell {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--fp-radius);
+  border: 1px solid var(--fp-border);
+  background: #fff;
+  color: var(--fp-violet-900);
+
+  .badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 99px;
+    background: var(--fp-pink-600);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.page {
+  flex: 1;
+  padding: 24px 36px 48px;
+}
+
+.backdrop {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .topbar,
+  .page {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    border: 0;
+    background: rgba(36, 16, 79, 0.45);
+  }
+}

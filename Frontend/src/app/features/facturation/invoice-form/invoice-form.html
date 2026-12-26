@@ -1,0 +1,159 @@
+<div class="overlay" (click)="cancelled.emit()"></div>
+
+<section class="drawer" role="dialog" aria-modal="true" aria-labelledby="invoice-form-title">
+  <header class="drawer-head">
+    <div class="drawer-title">
+      <span class="fp-eyebrow">MS2 · Facturation</span>
+      <h2 id="invoice-form-title">
+        {{ isEdit() ? 'Modifier le brouillon ' + invoice()?.reference : 'Nouvelle facture' }}
+      </h2>
+    </div>
+    <button type="button" class="close" aria-label="Fermer" (click)="cancelled.emit()">✕</button>
+  </header>
+
+  <form class="drawer-body" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <!-- Entreprise / partenaire -->
+    <fieldset>
+      <legend>Parties</legend>
+
+      <div class="fp-field">
+        Entreprise
+        <span class="readonly">{{ context.company()?.name ?? 'Aucune entreprise sélectionnée' }}</span>
+        @if (invalid(form.controls.companyId)) {
+          <span class="hint hint--error">Choisissez une entreprise dans la barre du haut.</span>
+        }
+      </div>
+
+      <div class="grid-2">
+        <label class="fp-field">
+          Type
+          <select formControlName="type">
+            <option value="CUSTOMER">Client (vente)</option>
+            <option value="SUPPLIER">Fournisseur (achat)</option>
+          </select>
+        </label>
+
+        <label class="fp-field">
+          Partenaire
+          <select formControlName="partnerChoice" [class.is-invalid]="invalid(form.controls.partnerChoice)">
+            <option value="" disabled>Choisir…</option>
+            @for (p of partnerOptions(); track p.id) {
+              <option [value]="p.id">{{ p.name }}</option>
+            }
+            <option [value]="otherPartner">Autre (identifiant MS1)…</option>
+          </select>
+          @if (invalid(form.controls.partnerChoice)) {
+            <span class="hint hint--error">Choisissez un partenaire.</span>
+          }
+        </label>
+      </div>
+
+      @if (form.controls.partnerChoice.value === otherPartner) {
+        <label class="fp-field">
+          Identifiant du partenaire (UUID MS1)
+          <input
+            formControlName="partnerId"
+            placeholder="ex. 3f2b8c1e-…"
+            [class.is-invalid]="invalid(form.controls.partnerId)"
+          />
+          <span class="hint" [class.hint--error]="invalid(form.controls.partnerId)">
+            MS2 vérifie ce partenaire auprès de MS1 (OpenFeign).
+          </span>
+        </label>
+      }
+    </fieldset>
+
+    <!-- Dates -->
+    <fieldset>
+      <legend>Dates</legend>
+      <div class="grid-2">
+        <label class="fp-field">
+          Date d’émission
+          <input type="date" formControlName="issueDate" [class.is-invalid]="invalid(form.controls.issueDate)" />
+        </label>
+        <label class="fp-field">
+          Échéance
+          <input
+            type="date"
+            formControlName="dueDate"
+            [class.is-invalid]="invalid(form.controls.dueDate) || (form.hasError('datesOrder') && submitted())"
+          />
+        </label>
+      </div>
+      @if (form.hasError('datesOrder')) {
+        <span class="hint hint--error">L’échéance doit être postérieure ou égale à la date d’émission.</span>
+      }
+    </fieldset>
+
+    <!-- Lignes -->
+    <fieldset>
+      <legend>Lignes</legend>
+      <div class="lines-head" aria-hidden="true">
+        <span>Désignation</span><span>Qté</span><span>PU HT</span><span>TVA %</span><span></span>
+      </div>
+      <div formArrayName="lines" class="lines">
+        @for (line of lines.controls; track line; let i = $index) {
+          <div class="line" [formGroupName]="i">
+            <input
+              formControlName="description"
+              placeholder="Prestation, produit…"
+              [attr.aria-label]="'Désignation ligne ' + (i + 1)"
+              [class.is-invalid]="invalid(line.controls.description)"
+            />
+            <input
+              type="number"
+              min="1"
+              formControlName="quantity"
+              [attr.aria-label]="'Quantité ligne ' + (i + 1)"
+              [class.is-invalid]="invalid(line.controls.quantity)"
+            />
+            <input
+              type="number"
+              min="0"
+              step="0.001"
+              formControlName="unitPrice"
+              [attr.aria-label]="'Prix unitaire ligne ' + (i + 1)"
+              [class.is-invalid]="invalid(line.controls.unitPrice)"
+            />
+            <input
+              type="number"
+              min="0"
+              formControlName="vatRate"
+              [attr.aria-label]="'TVA ligne ' + (i + 1)"
+              [class.is-invalid]="invalid(line.controls.vatRate)"
+            />
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.aria-label]="'Supprimer la ligne ' + (i + 1)"
+              [disabled]="lines.length === 1"
+              (click)="removeLine(i)"
+            >
+              ✕
+            </button>
+          </div>
+        }
+      </div>
+      <button type="button" class="add-line" (click)="addLine()">+ Ajouter une ligne</button>
+    </fieldset>
+
+    <!-- Totaux -->
+    <div class="totals">
+      <div><span>Total HT</span><span>{{ totals().ht | fpMoney }}</span></div>
+      <div><span>TVA</span><span>{{ totals().vat | fpMoney }}</span></div>
+      <div class="grand"><span>Total TTC</span><span>{{ totals().ttc | fpMoney }}</span></div>
+      <span class="hint">Montants indicatifs : MS2 recalcule les totaux à l’enregistrement.</span>
+    </div>
+
+    @if (submitError()) {
+      <div class="alert" role="alert">{{ submitError() }}</div>
+    }
+
+    <footer class="drawer-foot">
+      <button type="button" class="fp-btn fp-btn--secondary" (click)="cancelled.emit()">Annuler</button>
+      <button type="submit" class="fp-btn fp-btn--primary" [disabled]="submitting()">
+        {{ submitting() ? 'Enregistrement…' : isEdit() ? 'Enregistrer les modifications' : 'Créer le brouillon' }}
+      </button>
+    </footer>
+  </form>
+</section>

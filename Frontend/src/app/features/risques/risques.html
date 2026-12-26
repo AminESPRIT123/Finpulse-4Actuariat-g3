@@ -1,0 +1,248 @@
+<header class="fp-page-header">
+  <div class="fp-page-title">
+    <span class="fp-eyebrow">MS4 · Risques</span>
+    <h1>Alertes de risque</h1>
+  </div>
+  <button type="button" class="fp-btn fp-btn--secondary" [disabled]="!context.companyId()" (click)="openCreate()">
+    + Signaler un risque
+  </button>
+</header>
+
+@if (toast()) {
+  <div class="fp-toast" role="status">{{ toast() }}</div>
+}
+
+@if (!context.companyId()) {
+  <div class="fp-card fp-state">
+    <strong>Aucune entreprise sélectionnée.</strong>
+    <span>Choisissez une entreprise dans la barre du haut.</span>
+  </div>
+} @else if (error()) {
+  <div class="fp-card fp-state error" role="alert">
+    <strong>MS4 ne répond pas.</strong>
+    <span>{{ error() }}</span>
+    <button type="button" class="fp-btn fp-btn--secondary" (click)="reload()">Réessayer</button>
+  </div>
+} @else {
+  <!-- Compteurs -->
+  <div class="fp-kpi-grid fp-section">
+    <button type="button" class="fp-card fp-kpi kpi-btn sev-high" [class.on]="severityFilter() === 'HIGH'"
+            (click)="statusFilter.set('ACTIVE'); severityFilter.set(severityFilter() === 'HIGH' ? 'ALL' : 'HIGH')">
+      <span class="fp-kpi-label"><i class="dot"></i>Risque élevé</span>
+      <span class="fp-kpi-value">{{ counters().high }}</span>
+      <span class="fp-kpi-sub">alertes actives</span>
+    </button>
+    <button type="button" class="fp-card fp-kpi kpi-btn sev-medium" [class.on]="severityFilter() === 'MEDIUM'"
+            (click)="statusFilter.set('ACTIVE'); severityFilter.set(severityFilter() === 'MEDIUM' ? 'ALL' : 'MEDIUM')">
+      <span class="fp-kpi-label"><i class="dot"></i>Risque moyen</span>
+      <span class="fp-kpi-value">{{ counters().medium }}</span>
+      <span class="fp-kpi-sub">alertes actives</span>
+    </button>
+    <button type="button" class="fp-card fp-kpi kpi-btn sev-low" [class.on]="severityFilter() === 'LOW'"
+            (click)="statusFilter.set('ACTIVE'); severityFilter.set(severityFilter() === 'LOW' ? 'ALL' : 'LOW')">
+      <span class="fp-kpi-label"><i class="dot"></i>Risque faible</span>
+      <span class="fp-kpi-value">{{ counters().low }}</span>
+      <span class="fp-kpi-sub">alertes actives</span>
+    </button>
+    <div class="fp-card fp-kpi">
+      <span class="fp-kpi-label">Suivi</span>
+      <span class="fp-kpi-value">{{ counters().inProgress }}</span>
+      <span class="fp-kpi-sub">en cours · {{ counters().resolved }} résolue(s)</span>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- Liste -->
+    <section class="fp-card list">
+      <div class="filters">
+        <div class="fp-segmented" role="group" aria-label="Statut">
+          <button type="button" [class.active]="statusFilter() === 'ACTIVE'" (click)="statusFilter.set('ACTIVE')">Actives</button>
+          <button type="button" [class.active]="statusFilter() === 'OPEN'" (click)="statusFilter.set('OPEN')">Ouvertes</button>
+          <button type="button" [class.active]="statusFilter() === 'IN_PROGRESS'" (click)="statusFilter.set('IN_PROGRESS')">En cours</button>
+          <button type="button" [class.active]="statusFilter() === 'RESOLVED'" (click)="statusFilter.set('RESOLVED')">Résolues</button>
+          <button type="button" [class.active]="statusFilter() === 'ALL'" (click)="statusFilter.set('ALL')">Toutes</button>
+        </div>
+        @if (severityChip(); as chip) {
+          <button type="button" class="fp-chip filter-chip" [class]="chip.chip" (click)="severityFilter.set('ALL')">
+            Gravité : {{ chip.label }} ✕
+          </button>
+        }
+      </div>
+
+      @if (loading()) {
+        <div class="fp-state">Chargement des alertes…</div>
+      } @else if (alerts().length === 0) {
+        <div class="fp-state">
+          <strong>Aucune alerte pour cette entreprise.</strong>
+          <span>MS4 en crée quand une règle de risque se déclenche. Vous pouvez aussi en signaler une pour tester.</span>
+        </div>
+      } @else if (filtered().length === 0) {
+        <div class="fp-state">Aucune alerte ne correspond aux filtres.</div>
+      } @else {
+        <ul class="alerts" role="list">
+          @for (a of filtered(); track a.id) {
+            <li>
+              <button type="button" class="alert" [class.selected]="selectedId() === a.id"
+                      [class]="'sev-' + a.severity.toLowerCase()" (click)="select(a)"
+                      [attr.aria-expanded]="selectedId() === a.id">
+                <span class="bar"></span>
+                <span class="alert-main">
+                  <span class="alert-top">
+                    <strong>{{ typeLabel[a.type] }}</strong>
+                    <span class="fp-chip" [class]="severityMeta[a.severity].chip">{{ severityMeta[a.severity].label }}</span>
+                    <span class="fp-chip" [class]="statusMeta[a.status].chip">{{ statusMeta[a.status].label }}</span>
+                  </span>
+                  <span class="alert-msg">{{ a.message }}</span>
+                  <span class="fp-hint">#{{ a.id }} · détectée le {{ a.detectedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Détail -->
+    <aside class="fp-card detail" aria-live="polite">
+      @if (selected(); as a) {
+        <div class="detail-head">
+          <span class="fp-eyebrow">Alerte #{{ a.id }}</span>
+          <button type="button" class="fp-icon-btn" aria-label="Fermer le détail" (click)="selectedId.set(null)">✕</button>
+        </div>
+        <h2 class="detail-title">{{ typeLabel[a.type] }}</h2>
+        <div class="chips">
+          <span class="fp-chip" [class]="severityMeta[a.severity].chip">Gravité : {{ severityMeta[a.severity].label }}</span>
+          <span class="fp-chip" [class]="statusMeta[a.status].chip">{{ statusMeta[a.status].label }}</span>
+        </div>
+        <p class="message">{{ a.message }}</p>
+
+        @if (a.factors && (a.factors | keyvalue).length > 0) {
+          <h3 class="sub-title">Facteurs</h3>
+          <dl class="factors">
+            @for (f of a.factors | keyvalue; track f.key) {
+              <div><dt>{{ f.key }}</dt><dd>{{ formatFactor(f.value) }}</dd></div>
+            }
+          </dl>
+        }
+
+        <h3 class="sub-title">Facture liée</h3>
+        @if (!a.factureId) {
+          <p class="fp-muted">Aucune (alerte au niveau de l’entreprise).</p>
+        } @else if (details()?.facture; as f) {
+          <div class="invoice-box">
+            <div><strong>{{ f.reference }}</strong> · {{ f.partnerName }}</div>
+            <div class="fp-muted">Échéance {{ f.dueDate | date: 'dd/MM/yyyy' }} · {{ f.status }}</div>
+            <div class="amounts">
+              <span>Total <strong>{{ f.totalAmount | fpMoney }}</strong></span>
+              <span>Reste <strong>{{ f.remainingAmount | fpMoney }}</strong></span>
+            </div>
+          </div>
+        } @else if (detailsError()) {
+          <div class="fp-alert">Détails indisponibles (OpenFeign) : {{ detailsError() }}</div>
+        } @else {
+          <p class="fp-muted">Chargement via MS2…</p>
+        }
+
+        @if (a.status === 'RESOLVED') {
+          <h3 class="sub-title">Résolution</h3>
+          <div class="fp-info">
+            {{ a.resolutionComment || '—' }}
+            <div class="fp-hint">par {{ a.resolvedBy || '—' }} · {{ a.resolvedAt | date: 'dd/MM/yyyy HH:mm' }}</div>
+          </div>
+        }
+
+        @if (actionError()) {
+          <div class="fp-alert" role="alert">{{ actionError() }}</div>
+        }
+
+        @if (resolving()) {
+          <label class="fp-field">
+            Comment le risque a-t-il été traité ?
+            <textarea rows="3" maxlength="255" [value]="resolutionComment()"
+                      (input)="resolutionComment.set($any($event.target).value)"
+                      placeholder="ex. Relance envoyée, client a confirmé le virement"></textarea>
+          </label>
+          <div class="actions">
+            <button type="button" class="fp-btn fp-btn--secondary" (click)="resolving.set(false)">Annuler</button>
+            <button type="button" class="fp-btn fp-btn--success" [disabled]="busy()" (click)="confirmResolve(a)">Confirmer</button>
+          </div>
+        } @else {
+          <div class="actions">
+            @switch (a.status) {
+              @case ('OPEN') {
+                <button type="button" class="fp-btn fp-btn--primary" [disabled]="busy()" (click)="takeOver(a)">Prendre en charge</button>
+                <button type="button" class="fp-btn fp-btn--secondary" (click)="resolving.set(true)">Résoudre</button>
+              }
+              @case ('IN_PROGRESS') {
+                <button type="button" class="fp-btn fp-btn--success" (click)="resolving.set(true)">Marquer résolue</button>
+              }
+              @case ('RESOLVED') {
+                <button type="button" class="fp-btn fp-btn--secondary" [disabled]="busy()" (click)="reopen(a)">Rouvrir</button>
+              }
+            }
+            @if (auth.isAdmin()) {
+              <button type="button" class="danger-link" (click)="remove(a)">Supprimer</button>
+            }
+          </div>
+        }
+      } @else {
+        <div class="fp-state">
+          <strong>Sélectionnez une alerte</strong>
+          <span>pour voir ses facteurs, la facture liée et la traiter.</span>
+        </div>
+      }
+    </aside>
+  </div>
+}
+
+<!-- Création manuelle -->
+@if (createOpen()) {
+  <button type="button" class="fp-overlay" aria-label="Fermer" (click)="createOpen.set(false)"></button>
+  <section class="fp-drawer" role="dialog" aria-modal="true" aria-labelledby="risk-form-title">
+    <header class="fp-drawer-head">
+      <h2 id="risk-form-title">Signaler un risque</h2>
+      <button type="button" class="fp-icon-btn" aria-label="Fermer" (click)="createOpen.set(false)">✕</button>
+    </header>
+    <form class="fp-drawer-body" [formGroup]="createForm" (ngSubmit)="create()" id="risk-form" novalidate>
+      <label class="fp-field">
+        Type de risque
+        <select formControlName="type">
+          @for (t of types; track t) {
+            <option [value]="t">{{ typeLabel[t] }}</option>
+          }
+        </select>
+      </label>
+      <div class="fp-field">
+        Gravité
+        <div class="fp-segmented" role="group" aria-label="Gravité">
+          <button type="button" [class.active]="createForm.controls.severity.value === 'LOW'" (click)="createForm.controls.severity.setValue('LOW')">Faible</button>
+          <button type="button" [class.active]="createForm.controls.severity.value === 'MEDIUM'" (click)="createForm.controls.severity.setValue('MEDIUM')">Moyen</button>
+          <button type="button" [class.active]="createForm.controls.severity.value === 'HIGH'" (click)="createForm.controls.severity.setValue('HIGH')">Élevé</button>
+        </div>
+      </div>
+      <label class="fp-field">
+        Facture concernée (optionnel)
+        <select formControlName="factureId">
+          <option value="">Aucune</option>
+          @for (i of openInvoices(); track i.id) {
+            <option [value]="i.id">{{ i.reference }} · {{ i.partnerName }} · reste {{ i.remainingAmount | fpMoney }}</option>
+          }
+        </select>
+        <span class="fp-hint">MS4 vérifie la facture via OpenFeign (MS2) : elle doit exister, appartenir à l’entreprise et ne pas être soldée.</span>
+      </label>
+      <label class="fp-field">
+        Message
+        <textarea rows="4" maxlength="1000" formControlName="message"
+                  [class.is-invalid]="createForm.controls.message.invalid && createForm.controls.message.touched"
+                  placeholder="ex. Facture échue depuis 20 jours, client relancé deux fois"></textarea>
+      </label>
+      @if (createError()) {
+        <div class="fp-alert" role="alert">{{ createError() }}</div>
+      }
+    </form>
+    <footer class="fp-drawer-foot">
+      <button type="button" class="fp-btn fp-btn--secondary" (click)="createOpen.set(false)">Annuler</button>
+      <button type="submit" form="risk-form" class="fp-btn fp-btn--primary" [disabled]="busy()">Créer l’alerte</button>
+    </footer>
+  </section>
+}

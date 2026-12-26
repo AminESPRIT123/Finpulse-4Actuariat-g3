@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import feign.FeignException;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -29,6 +30,24 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleBusiness(BusinessException ex,
                                                               HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    // 404 ou 503 venant du service Entreprise appelé par OpenFeign
+    @ExceptionHandler(FeignException.NotFound.class)
+    public ResponseEntity<Map<String, Object>> handleFeignNotFound(FeignException.NotFound ex,
+                                                                   HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, "Entreprise introuvable", request);
+    }
+
+    @ExceptionHandler({
+            FeignException.ServiceUnavailable.class,
+            FeignException.BadGateway.class,
+            FeignException.GatewayTimeout.class
+    })
+    public ResponseEntity<Map<String, Object>> handleFeignUnavailable(FeignException ex,
+                                                                     HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE,
+                "Le service Entreprise est actuellement indisponible", request);
     }
 
     // 400 : validation (@NotNull, @Positive...)

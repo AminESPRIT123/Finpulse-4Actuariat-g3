@@ -42,6 +42,7 @@ public class CashMovement {
     @Column(nullable = false, length = 10)
     private SourceType sourceType;
 
-    // invoiceId si sourceType = INVOICE, sinon null
+    // INVOICE : invoiceId, ou eventId du règlement pour un paiement partiel ; MANUAL : null
+    @Column(unique = true)
     private UUID sourceId;
 }

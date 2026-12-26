@@ -1,18 +1,19 @@
 package tn.esprit.risques.Controller;
 
-import tn.esprit.risques.entity.RiskAlert;
-import tn.esprit.risques.Services.RiskAlertService;
-import tn.esprit.risques.dto.RiskAlertRequest;
-
 import jakarta.validation.Valid;
-
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import tn.esprit.risques.Services.RiskAlertService;
+import tn.esprit.risques.dto.RiskAlertRequest;
+import tn.esprit.risques.dto.RisqueResponse;
+import tn.esprit.risques.entity.RiskAlert;
+import tn.esprit.risques.Services.RiskAlertService;
 
-import org.springframework.beans.factory.annotation.Value;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -20,8 +21,10 @@ import java.util.Map;
 public class RiskAlertController {
 
     private final RiskAlertService service;
+
     @Value("${server.port}")
     private String serverPort;
+
     public RiskAlertController(RiskAlertService service) {
         this.service = service;
     }
@@ -33,65 +36,58 @@ public class RiskAlertController {
 
         RiskAlert alert = service.createAlert(request);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(alert);
+        return ResponseEntity.status(HttpStatus.CREATED).body(alert);
     }
 
-    // READ ALL
+    // READ ALL (filtres optionnels : ?companyId=...&factureId=...)
     @GetMapping
-    public ResponseEntity<List<RiskAlert>> getAllAlerts() {
+    public ResponseEntity<List<RiskAlert>> getAllAlerts(
+            @RequestParam(name = "companyId", required = false) UUID companyId,
+            @RequestParam(name = "factureId", required = false) UUID factureId) {
 
-        return ResponseEntity.ok(service.getAllAlerts());
-    }
-
-    // READ BY ID
-    @GetMapping("/{id}")
-    public ResponseEntity<RiskAlert> getAlertById(
-            @PathVariable Long id) {
-
-        return ResponseEntity.ok(service.getAlertById(id));
+        return ResponseEntity.ok(service.searchAlerts(companyId, factureId));
     }
 
     // READ BY COMPANY
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<RiskAlert>> getAlertsByCompany(
-            @PathVariable Long companyId) {
+            @PathVariable("companyId") UUID companyId) {
 
-        return ResponseEntity.ok(
-                service.getAlertsByCompany(companyId)
-        );
+        return ResponseEntity.ok(service.getAlertsByCompany(companyId));
+    }
+
+    // READ BY ID
+    @GetMapping("/{id}")
+    public ResponseEntity<RiskAlert> getAlertById(
+            @PathVariable("id") Long id) {
+
+        return ResponseEntity.ok(service.getAlertById(id));
+    }
+
+    // READ DETAILS : alerte + entreprise + facture (OpenFeign)
+    @GetMapping("/{id}/details")
+    public ResponseEntity<RisqueResponse> getAlertDetails(
+            @PathVariable("id") Long id) {
+
+        return ResponseEntity.ok(service.getAlertDetails(id));
     }
 
     // UPDATE
     @PutMapping("/{id}")
     public ResponseEntity<RiskAlert> updateAlert(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @Valid @RequestBody RiskAlertRequest request) {
 
-        return ResponseEntity.ok(
-                service.updateAlert(id, request)
-        );
+        return ResponseEntity.ok(service.updateAlert(id, request));
     }
 
     // DELETE
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAlert(
-            @PathVariable Long id) {
+            @PathVariable("id") Long id) {
 
         service.deleteAlert(id);
 
         return ResponseEntity.noContent().build();
-    }
-
-    // TEST WEIGHTED LOAD BALANCER
-    @GetMapping("/instance")
-    public ResponseEntity<Map<String, String>> getInstance() {
-
-        return ResponseEntity.ok(
-                Map.of(
-                        "service", "RISQUES",
-                        "port", serverPort
-                )
-        );
     }
 }
