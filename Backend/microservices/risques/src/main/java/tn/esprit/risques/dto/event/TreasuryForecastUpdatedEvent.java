@@ -8,7 +8,7 @@ import java.util.UUID;
 public record TreasuryForecastUpdatedEvent(
         UUID eventId,
         UUID companyId,
-        int horizonDays,
+        Integer horizonDays,
         BigDecimal minProjectedBalance,
         LocalDate minDate,
         Instant generatedAt
