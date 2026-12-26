@@ -152,6 +152,23 @@ nav {
   color: #c9bceb;
 }
 
+.logout {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: flex;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #c9bceb;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--fp-pink-600);
+    color: #fff;
+  }
+}
+
 /* Mobile : la barre devient un panneau coulissant */
 @media (max-width: 900px) {
   .sidebar {
