@@ -1,3 +1,4 @@
+
 package tn.esprit.entreprise.entity;
 
 import jakarta.persistence.Column;
@@ -6,6 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.UUID;
 
 @Entity
@@ -31,11 +33,19 @@ public class CompanySettings {
         this.companyId = companyId;
     }
 
-    public void update(BigDecimal minCashThreshold, BigDecimal concentrationPercent,
-                       BigDecimal maxOutflowPerPeriod) {
-        this.minCashThreshold = minCashThreshold;
-        this.concentrationPercent = concentrationPercent;
-        this.maxOutflowPerPeriod = maxOutflowPerPeriod;
+    public void update(
+            BigDecimal minCashThreshold,
+            BigDecimal concentrationPercent,
+            BigDecimal maxOutflowPerPeriod) {
+
+        this.minCashThreshold =
+                minCashThreshold.setScale(3, RoundingMode.HALF_UP);
+
+        this.concentrationPercent =
+                concentrationPercent.setScale(2, RoundingMode.HALF_UP);
+
+        this.maxOutflowPerPeriod =
+                maxOutflowPerPeriod.setScale(3, RoundingMode.HALF_UP);
     }
 
     public UUID getCompanyId() {

@@ -1,10 +1,13 @@
+
 package tn.esprit.entreprise.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+
 import tn.esprit.entreprise.dto.CompanyRequest;
 import tn.esprit.entreprise.entity.Company;
 import tn.esprit.entreprise.service.CompanyService;
@@ -29,8 +32,12 @@ public class CompanyController {
     }
 
     @GetMapping
-    public List<Company> findAll(HttpServletRequest request, HttpServletResponse response) {
+    public List<Company> findAll(
+            HttpServletRequest request,
+            HttpServletResponse response) {
+
         response.setIntHeader("X-Instance-Port", request.getLocalPort());
+
         return service.findAll();
     }
 
@@ -40,8 +47,10 @@ public class CompanyController {
     }
 
     @PutMapping("/{id}")
-    public Company update(@PathVariable UUID id,
-                          @Valid @RequestBody CompanyRequest request) {
+    public Company update(
+            @PathVariable UUID id,
+            @Valid @RequestBody CompanyRequest request) {
+
         return service.update(id, request);
     }
 
