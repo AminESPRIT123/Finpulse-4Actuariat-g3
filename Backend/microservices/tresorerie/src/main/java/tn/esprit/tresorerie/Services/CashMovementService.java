@@ -19,6 +19,7 @@ import tn.esprit.tresorerie.entity.SourceType;
 import tn.esprit.tresorerie.exception.BusinessException;
 import tn.esprit.tresorerie.exception.ResourceNotFoundException;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -34,12 +35,12 @@ public class CashMovementService {
     // CREATE : toujours MANUAL (US6 : saisie manuelle)
     @Transactional
     public CashMovementResponse create(CashMovementRequest req) {
-        getCompany(req.companyId());
+        CompanyResponse company = getCompany(req.companyId());
         CashMovement movement = new CashMovement();
         apply(movement, req);
         movement.setSourceType(SourceType.MANUAL);
         CashMovement saved = repository.save(movement);
-        publishForecastUpdated(saved.getCompanyId());
+        publishForecastUpdated(saved.getCompanyId(), company.initialBalance());
         return toResponse(saved);
     }
 
@@ -97,10 +98,10 @@ public class CashMovementService {
     public CashMovementResponse update(UUID id, CashMovementRequest req) {
         CashMovement movement = find(id);
         checkManual(movement);
-        getCompany(req.companyId());
+        CompanyResponse company = getCompany(req.companyId());
         apply(movement, req);
         CashMovement saved = repository.save(movement);
-        publishForecastUpdated(saved.getCompanyId());
+        publishForecastUpdated(saved.getCompanyId(), company.initialBalance());
         return toResponse(saved);
     }
 
@@ -138,7 +139,16 @@ public class CashMovementService {
     }
 
     private void publishForecastUpdated(UUID companyId) {
-        eventPublisher.publishEvent(TreasuryForecastUpdatedEvent.forCompany(companyId));
+        publishForecastUpdated(companyId, getCompany(companyId).initialBalance());
+    }
+
+    private void publishForecastUpdated(UUID companyId, BigDecimal initialBalance) {
+        TreasuryForecastUpdatedEvent event = TreasuryForecastCalculator.calculate(
+                companyId,
+                initialBalance,
+                repository.findByCompanyId(companyId),
+                LocalDate.now());
+        eventPublisher.publishEvent(event);
     }
 
     private CashMovementResponse toResponse(CashMovement m) {

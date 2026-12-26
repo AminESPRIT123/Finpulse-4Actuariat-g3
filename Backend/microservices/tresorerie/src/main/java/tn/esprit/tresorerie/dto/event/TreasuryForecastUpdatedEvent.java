@@ -1,21 +1,29 @@
 package tn.esprit.tresorerie.dto.event;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 public record TreasuryForecastUpdatedEvent(
         UUID eventId,
-        String type,
-        Instant occurredAt,
-        UUID companyId
+        UUID companyId,
+        Integer horizonDays,
+        BigDecimal minProjectedBalance,
+        LocalDate minDate,
+        Instant generatedAt
 ) {
-    public static final String TYPE = "TreasuryForecastUpdated";
-
-    public static TreasuryForecastUpdatedEvent forCompany(UUID companyId) {
+    public static TreasuryForecastUpdatedEvent forCompany(
+            UUID companyId,
+            int horizonDays,
+            BigDecimal minProjectedBalance,
+            LocalDate minDate) {
         return new TreasuryForecastUpdatedEvent(
                 UUID.randomUUID(),
-                TYPE,
-                Instant.now(),
-                companyId);
+                companyId,
+                horizonDays,
+                minProjectedBalance,
+                minDate,
+                Instant.now());
     }
 }
