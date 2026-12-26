@@ -1,7 +1,9 @@
+
 package tn.esprit.entreprise.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -38,7 +40,7 @@ public class Company {
     public void update(String name, String taxId, BigDecimal initialBalance) {
         this.name = name.strip();
         this.taxId = taxId.strip();
-        this.initialBalance = initialBalance;
+        this.initialBalance = initialBalance.setScale(3, RoundingMode.HALF_UP);
     }
 
     public UUID getId() {
