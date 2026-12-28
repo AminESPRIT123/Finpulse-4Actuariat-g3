@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { keycloak } from './keycloak';
 
 export type Role = 'ADMIN' | 'COLLABORATEUR';
 
@@ -16,22 +17,23 @@ const DEV_ROLE_KEY = 'fp.devRole';
 /**
  * Point d'entrée unique pour l'identité de l'utilisateur.
  *
- * Mode 'dev' (actuel) : utilisateur de démonstration, rôle choisi dans la barre du haut,
+ * Mode 'dev' : utilisateur de démonstration, rôle choisi dans la barre du haut,
  * aucun jeton envoyé.
  *
- * Mode 'keycloak' (plus tard) : remplir user depuis keycloak.tokenParsed
+ * Mode 'keycloak' (actuel) : user est rempli depuis keycloak.tokenParsed
  *   - username  ← preferred_username
  *   - fullName  ← name
  *   - roles     ← realm_access.roles (filtrés sur ADMIN / COLLABORATEUR)
  *   - companyId ← claim personnalisé "companyId"
- * et renvoyer keycloak.token dans token(). Les écrans n'ont rien à changer.
+ * et token() renvoie keycloak.token.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   readonly mode = environment.auth.mode;
 
-  private readonly _user = signal<AppUser>(this.devUser(this.storedDevRole()));
-  private _token: string | null = null;
+  private readonly _user = signal<AppUser>(
+    this.mode === 'keycloak' ? this.keycloakUser() : this.devUser(this.storedDevRole()),
+  );
 
   readonly user = this._user.asReadonly();
   readonly isAdmin = computed(() => this._user().roles.includes('ADMIN'));
@@ -51,7 +53,7 @@ export class AuthService {
 
   /** Jeton JWT à envoyer au Gateway (null en mode dev). */
   token(): string | null {
-    return this._token;
+    return keycloak.token ?? null;
   }
 
   /** Mode dev uniquement : simuler l'autre rôle pour tester les droits. */
@@ -68,7 +70,20 @@ export class AuthService {
       this.switchDevRole('ADMIN');
       return;
     }
-    // Mode keycloak : keycloak.logout({ redirectUri: window.location.origin })
+    keycloak.logout({ redirectUri: window.location.origin });
+  }
+
+  /** Utilisateur connecté, lu dans le jeton Keycloak. */
+  private keycloakUser(): AppUser {
+    const claims = keycloak.tokenParsed;
+    const username = claims?.['preferred_username'] ?? '';
+    const roles = claims?.realm_access?.roles ?? [];
+    return {
+      username,
+      fullName: claims?.['name'] ?? username,
+      roles: roles.filter((r): r is Role => r === 'ADMIN' || r === 'COLLABORATEUR'),
+      companyId: claims?.['companyId'] ?? null,
+    };
   }
 
   private storedDevRole(): Role {

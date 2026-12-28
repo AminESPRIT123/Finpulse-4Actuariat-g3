@@ -19,7 +19,7 @@ public class InvoiceProducer {
         this.rabbitTemplate = rabbitTemplate;
     }
 
-    /** Facture créée -> invoiceCreatedQueue (objet converti en JSON) */
+    /** Facture émise -> invoiceCreatedQueue (objet converti en JSON) */
     public void envoyerFactureCreee(InvoiceCreatedEvent event) {
         rabbitTemplate.convertAndSend(RabbitMQConfig.INVOICE_CREATED_QUEUE, event);
         System.out.println("Événement envoyé à RabbitMQ (" + RabbitMQConfig.INVOICE_CREATED_QUEUE + ") : facture "
