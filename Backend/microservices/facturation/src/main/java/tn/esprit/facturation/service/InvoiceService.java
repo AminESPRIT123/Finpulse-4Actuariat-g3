@@ -29,12 +29,14 @@ public class InvoiceService {
     private final InvoiceRepository repository;
     private final EntrepriseClient entrepriseClient;   // S1 : appel synchrone vers MS1
     private final InvoiceProducer invoiceProducer;     // A1 : publication asynchrone vers MS3 (RabbitMQ)
+    private final InvoiceReferenceGenerator referenceGenerator;   // préfixe lu dans le Config Server
 
     public InvoiceService(InvoiceRepository repository, EntrepriseClient entrepriseClient,
-                          InvoiceProducer invoiceProducer) {
+                          InvoiceProducer invoiceProducer, InvoiceReferenceGenerator referenceGenerator) {
         this.repository = repository;
         this.entrepriseClient = entrepriseClient;
         this.invoiceProducer = invoiceProducer;
+        this.referenceGenerator = referenceGenerator;
     }
 
     // CREATE
@@ -45,7 +47,7 @@ public class InvoiceService {
 
         // 2. Création et mapping de l'entité
         Invoice invoice = new Invoice();
-        invoice.setReference("FAC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        invoice.setReference(referenceGenerator.next());
         InvoiceMapper.updateEntity(invoice, request, partner.name());
 
         // 3. Sauvegarde en MySQL (brouillon : rien n'est publié avant l'émission, voir issue())
