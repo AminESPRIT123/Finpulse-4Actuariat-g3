@@ -53,7 +53,7 @@ class InvoiceServiceEventTest {
         when(repository.save(any())).thenAnswer(call -> stored = call.getArgument(0));
         when(repository.saveAndFlush(any())).thenAnswer(call -> stored = call.getArgument(0));
         when(repository.findById(invoiceId)).thenAnswer(call -> Optional.ofNullable(stored));
-        service = new InvoiceService(repository, client, producer);
+        service = new InvoiceService(repository, client, producer, new InvoiceReferenceGenerator("FAC-"));
     }
 
     @Test
