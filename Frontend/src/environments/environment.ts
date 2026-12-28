@@ -7,9 +7,9 @@
  */
 export const environment = {
   auth: {
-    mode: 'dev' as 'dev' | 'keycloak',
+    mode: 'keycloak' as 'dev' | 'keycloak',
     keycloak: {
-      url: 'http://localhost:8180', // à confirmer avec Med Amin (realm Keycloak)
+      url: 'http://localhost:8180',
       realm: 'finpulse',
       clientId: 'finpulse-front',
     },

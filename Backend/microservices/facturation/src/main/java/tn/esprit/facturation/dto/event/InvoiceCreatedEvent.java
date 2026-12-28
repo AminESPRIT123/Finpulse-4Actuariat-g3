@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /**
  * Événement envoyé dans la queue invoiceCreatedQueue,
- * quand une facture est créée (InvoiceService.create).
+ * quand une facture est émise (InvoiceService.issue).
  * Consommé par MS3 Trésorerie : crée un mouvement PREVU.
  *
  * Contrat partagé : MS3 doit utiliser les mêmes noms de champs.

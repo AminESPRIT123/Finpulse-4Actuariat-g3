@@ -12,7 +12,7 @@ import java.util.UUID;
 /**
  * Événement envoyé dans la queue paymentRecordedQueue,
  * quand un règlement est enregistré sur une facture émise.
- * Consommé par MS3 Trésorerie : passe le mouvement en REALISE.
+ * Consommé par MS3 Trésorerie : enregistre le montant réglé et met à jour le mouvement prévu.
  *
  * Contrat partagé : MS3 doit utiliser les mêmes noms de champs.
  */
@@ -25,6 +25,7 @@ public record PaymentRecordedEvent(
         InvoiceType invoiceType,   // CUSTOMER -> encaissement (IN), SUPPLIER -> décaissement (OUT)
         BigDecimal amount,         // montant de CE règlement
         LocalDate paymentDate,
+        LocalDate dueDate,         // échéance de la facture -> date du reste à payer
         BigDecimal remainingAmount, // reste à payer après ce règlement
         InvoiceStatus invoiceStatus // PARTIALLY_PAID ou PAID
 ) {
@@ -41,6 +42,7 @@ public record PaymentRecordedEvent(
                 invoice.getType(),
                 amount,
                 paymentDate,
+                invoice.getDueDate(),
                 invoice.remainingAmount(),
                 invoice.getStatus());
     }
