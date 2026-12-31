@@ -36,6 +36,7 @@ public class CashMovementService {
     // CREATE : toujours MANUAL (US6 : saisie manuelle)
     @Transactional
     public CashMovementResponse create(CashMovementRequest req) {
+        validateDateStatus(req);
         CompanyResponse company = getCompany(req.companyId());
         CashMovement movement = new CashMovement();
         apply(movement, req);
@@ -128,6 +129,7 @@ public class CashMovementService {
     public CashMovementResponse update(UUID id, CashMovementRequest req) {
         CashMovement movement = find(id);
         checkManual(movement);
+        validateDateStatus(req);
         CompanyResponse company = getCompany(req.companyId());
         apply(movement, req);
         CashMovement saved = repository.save(movement);
@@ -179,6 +181,18 @@ public class CashMovementService {
         movement.setAmount(req.amount());
         movement.setDate(req.date());
         movement.setStatus(req.status());
+    }
+
+    private void validateDateStatus(CashMovementRequest req) {
+        LocalDate today = LocalDate.now();
+        if (req.status() == MovementStatus.REALIZED && req.date().isAfter(today)) {
+            throw new IllegalArgumentException(
+                    "Un mouvement réalisé ne peut pas avoir une date future");
+        }
+        if (req.status() == MovementStatus.EXPECTED && req.date().isBefore(today)) {
+            throw new IllegalArgumentException(
+                    "Un mouvement prévu ne peut pas avoir une date passée");
+        }
     }
 
     private void publishForecastUpdated(UUID companyId) {
