@@ -7,7 +7,7 @@ import tn.esprit.facturation.dto.event.InvoiceCreatedEvent;
 import tn.esprit.facturation.dto.event.PaymentRecordedEvent;
 
 /**
- * Producteur RabbitMQ de MS2 Facturation (étape E de l'atelier).
+ * Producteur RabbitMQ de MS2 Facturation .
  * Publie les événements dans les queues consommées par MS3 Trésorerie.
  */
 @Service
