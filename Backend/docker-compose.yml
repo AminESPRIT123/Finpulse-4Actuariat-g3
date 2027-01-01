@@ -72,7 +72,7 @@ services:
       start_period: 30s
 
   config-server:
-    image: finpulse/config-server:1.0
+    image: imencharfi/finpulse-config-server:1.0
     build:
       context: ./config-server
     restart: unless-stopped
@@ -90,7 +90,7 @@ services:
       start_period: 30s
 
   discovery:
-    image: finpulse/discovery:1.0
+    image: imencharfi/finpulse-discovery:1.0
     build:
       context: ./discovery
     restart: unless-stopped
@@ -104,7 +104,7 @@ services:
       start_period: 30s
 
   gateway:
-    image: finpulse/gateway:1.0
+    image: imencharfi/finpulse-gateway:1.0
     build:
       context: ./gateway
     restart: unless-stopped
@@ -130,7 +130,7 @@ services:
       start_period: 30s
 
   entreprise:
-    image: finpulse/entreprise:1.0
+    image: imencharfi/finpulse-entreprise:1.0
     build:
       context: ./microservices/entreprise
     restart: unless-stopped
@@ -162,7 +162,7 @@ services:
       start_period: 30s
 
   facturation:
-    image: finpulse/facturation:1.0
+    image: imencharfi/finpulse-facturation:1.0
     build:
       context: ./microservices/facturation
     restart: unless-stopped
@@ -194,7 +194,7 @@ services:
       start_period: 30s
 
   risques:
-    image: finpulse/risques:1.0
+    image: imencharfi/finpulse-risques:1.0
     build:
       context: ./microservices/risques
     restart: unless-stopped
@@ -226,7 +226,7 @@ services:
       start_period: 30s
 
   tresorerie:
-    image: finpulse/tresorerie:1.0
+    image: imencharfi/finpulse-tresorerie:1.0
     build:
       context: ./microservices/tresorerie
     restart: unless-stopped
@@ -258,7 +258,7 @@ services:
       start_period: 30s
 
   notifications:
-    image: finpulse/notifications:1.0
+    image: imencharfi/finpulse-notifications:1.0
     build:
       context: ./microservices/notifications
     restart: unless-stopped
