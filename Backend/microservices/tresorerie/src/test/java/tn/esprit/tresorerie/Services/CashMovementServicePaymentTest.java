@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import tn.esprit.tresorerie.Repository.CashMovementRepository;
 import tn.esprit.tresorerie.client.CompanyClient;
+import tn.esprit.tresorerie.dto.CashMovementRequest;
 import tn.esprit.tresorerie.dto.CompanyResponse;
 import tn.esprit.tresorerie.dto.event.InvoiceCreatedEvent;
 import tn.esprit.tresorerie.dto.event.PaymentRecordedEvent;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -114,10 +116,38 @@ class CashMovementServicePaymentTest {
         assertMovement(table.get(1), MovementStatus.EXPECTED, "790", DUE);
     }
 
+    @Test
+    void manualRealizedMovementCannotHaveFutureDate() {
+        assertThrows(IllegalArgumentException.class, () ->
+                service.create(manualMovement(MovementStatus.REALIZED, LocalDate.now().plusDays(1))));
+    }
+
+    @Test
+    void manualExpectedMovementCannotHavePastDate() {
+        assertThrows(IllegalArgumentException.class, () ->
+                service.create(manualMovement(MovementStatus.EXPECTED, LocalDate.now().minusDays(1))));
+    }
+
+    @Test
+    void overdueInvoiceMovementIsStillAccepted() {
+        InvoiceCreatedEvent overdueInvoice = new InvoiceCreatedEvent(
+                UUID.randomUUID(), "InvoiceCreated", Instant.now(), companyId, invoiceId, "FAC-1",
+                "CUSTOMER", new BigDecimal("1190"), LocalDate.now().minusDays(1));
+
+        service.createFromInvoice(overdueInvoice);
+
+        assertEquals(1, table.size());
+        assertMovement(table.get(0), MovementStatus.EXPECTED, "1190", LocalDate.now().minusDays(1));
+    }
+
     private void assertMovement(CashMovement m, MovementStatus status, String amount, LocalDate date) {
         assertEquals(status, m.getStatus());
         assertEquals(new BigDecimal(amount), m.getAmount());
         assertEquals(date, m.getDate());
+    }
+
+    private CashMovementRequest manualMovement(MovementStatus status, LocalDate date) {
+        return new CashMovementRequest(companyId, MovementType.INFLOW, BigDecimal.valueOf(100), date, status);
     }
 
     private InvoiceCreatedEvent invoice(String type) {
