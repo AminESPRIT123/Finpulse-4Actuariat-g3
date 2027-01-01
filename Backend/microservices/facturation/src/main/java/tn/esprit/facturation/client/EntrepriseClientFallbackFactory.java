@@ -9,7 +9,7 @@ import tn.esprit.facturation.exception.ServiceUnavailableException;
 /**
  * Fallback de S1. Il n'invente jamais de partenaire : il traduit la cause de l'échec
  * en exception métier (404 partenaire inconnu, 503 MS1 indisponible),
- * convertie en réponse HTTP par le GlobalExceptionHandler.
+ * convertie en réponse HTTP par @ResponseStatus.
  */
 @Component
 public class EntrepriseClientFallbackFactory implements FallbackFactory<EntrepriseClient> {

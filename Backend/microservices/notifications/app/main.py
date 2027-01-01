@@ -13,7 +13,7 @@ EUREKA_SERVER = os.getenv(
     "http://localhost:8761/eureka"
 )
 
-SERVICE_HOST = "localhost"
+SERVICE_HOST = os.getenv("SERVICE_HOST", "localhost")
 SERVICE_PORT = int(os.getenv("SERVICE_PORT", "8088"))
 
 
