@@ -170,8 +170,18 @@ export class Tresorerie {
 
   protected save(): void {
     const companyId = this.context.companyId();
+    this.formError.set(null);
     if (!companyId || this.form.invalid) {
       this.form.markAllAsTouched();
+      return;
+    }
+    const { date, status } = this.form.getRawValue();
+    if (status === 'REALIZED' && date > this.today) {
+      this.formError.set('Un mouvement réalisé ne peut pas avoir une date future.');
+      return;
+    }
+    if (status === 'EXPECTED' && date < this.today) {
+      this.formError.set('Un mouvement prévu ne peut pas avoir une date passée.');
       return;
     }
     const target = this.formTarget();
