@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: spring
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - discovery:8761
+          - config-server:8888
+          - gateway:8087
+          - entreprise:8092
+          - facturation:8083
+          - tresorerie:8084
+          - risques:8077
+
+  - job_name: notifications
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - notifications:8088
