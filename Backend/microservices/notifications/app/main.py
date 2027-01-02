@@ -4,16 +4,18 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from py_eureka_client import eureka_client
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.controllers.notification_controller import router
 from app.consumers.risk_alert_consumer import start_notification_consumer
+
 
 EUREKA_SERVER = os.getenv(
     "EUREKA_SERVER",
     "http://localhost:8761/eureka"
 )
 
-SERVICE_HOST = "localhost"
+SERVICE_HOST = os.getenv("SERVICE_HOST", "localhost")
 SERVICE_PORT = int(os.getenv("SERVICE_PORT", "8088"))
 
 
@@ -58,6 +60,7 @@ app = FastAPI(
 )
 
 app.include_router(router)
+Instrumentator().instrument(app).expose(app) #Cette ligne compte les requêtes, mesure leur durée et publie le tout sur /metrics
 
 
 @app.get("/")
